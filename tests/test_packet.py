@@ -1,0 +1,95 @@
+import json, os, secrets, subprocess, sys, tempfile, unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).parent.parent / "plugins/cold-read/skills/ask/scripts/packet.py"
+sys.path.insert(0, str(SCRIPT.parent))
+sys.dont_write_bytecode = True
+import packet
+
+SID = "11111111-2222-3333-4444-555555555555"
+V = "zq" + secrets.token_hex(12)   # made fresh on every run
+
+
+def row(kind, content, **more):
+    return json.dumps({"type": kind, "timestamp": "2026-01-01T00:00:00Z", "message": {"role": kind, "content": content}, **more})
+
+
+class Hide(unittest.TestCase):
+    def test_shapes(self):
+        block = "RSA PRIVATE KEY"
+        for shape in ("SECRET_KEY=%s", 'aws_secret_access_key = "%s"', "Authorization: Basic %s", '{\\"password\\": \\"%s\\"}',
+                      "postgres://bob:%s@db/x", "tool --token %s", "ghp_%s", f"-----BEGIN {block}-----\n%s"):
+            self.assertNotIn(V, packet.hide(shape % V), shape)
+
+    def test_ordinary_text_survives(self):
+        for text in ("the token expired yesterday", "http://localhost:8080/path", "KeyError: 'secret'", "git log --oneline -5"):
+            self.assertEqual(packet.hide(text), text)
+
+    def test_hidden_before_cut(self):
+        for pad in range(60):
+            self.assertNotIn(V[-8:], packet.cut("a " * (180 + pad) + "ghp_" + V + " b" * 400, 1000))
+
+    def test_tool_input(self):
+        self.assertNotIn(V, json.dumps(packet.hide_all({"password": V, "a": [{"apiKey": V}]})))
+
+
+class Run(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        base = Path(self.tmp.name).resolve()
+        self.repo, self.conf = base / "repo", base / "conf"
+        self.repo.mkdir()
+        (self.conf / "projects/x").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True)
+        (self.conf / f"projects/x/{SID}.jsonl").write_text("\n".join([
+            row("user", "OWNER_WORDS it prints 3"),
+            row("assistant", [{"type": "text", "text": "THEORY_TEXT"}, {"type": "thinking", "thinking": "THEORY_THINKING"},
+                              {"type": "tool_use", "id": "t1", "name": "Bash",
+                               "input": {"command": "# THEORY_COMMENT\npython a.py", "description": "THEORY_DESCRIPTION"}}]),
+            row("user", [{"type": "tool_result", "tool_use_id": "t1", "content": "OUTPUT_LINE", "is_error": False}]),
+            row("user", "THEORY_SUMMARY", isCompactSummary=True)]), encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_it(self, *args, **env):
+        return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, capture_output=True, text=True, encoding="utf-8",
+                              env={**os.environ, "CLAUDE_CONFIG_DIR": str(self.conf), **env})
+
+    def test_facts_in_theory_out(self):
+        r = self.run_it("--session", SID)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = (self.repo / ".cold-read/packet.md").read_text(encoding="utf-8")
+        for word in ("OWNER_WORDS", "python a.py", "OUTPUT_LINE"):
+            self.assertIn(word, text)
+        self.assertNotIn("THEORY_", text)
+        status = subprocess.run(["git", "status", "--short"], cwd=self.repo, capture_output=True, text=True).stdout
+        self.assertEqual(status, "")
+        self.assertEqual(self.run_it("--clean").returncode, 0)
+        self.assertFalse((self.repo / ".cold-read").exists())
+
+    def test_refuses_link(self):
+        target = self.repo.parent / "elsewhere"
+        target.mkdir()
+        (target / "packet.md").write_text("keep me")
+        link = self.repo / ".cold-read"
+        if os.name == "nt":
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True)
+        else:
+            link.symlink_to(target)
+        for args in (("--session", SID), ("--clean",)):
+            self.assertNotEqual(self.run_it(*args).returncode, 0)
+        self.assertEqual((target / "packet.md").read_text(), "keep me")
+
+    def test_ignores_git_inside_the_project(self):
+        (self.repo / "note.txt").write_text("x")
+        fake = self.repo / ("git.exe" if os.name == "nt" else "git")
+        fake.write_bytes(b"not a program")
+        fake.chmod(0o755)
+        r = self.run_it("--session", SID, PATH=os.pathsep.join([".", str(self.repo), os.environ["PATH"]]))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("note.txt", (self.repo / ".cold-read/packet.md").read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()

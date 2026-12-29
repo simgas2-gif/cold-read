@@ -10,17 +10,31 @@ from pathlib import Path
 SHELLS = {"Bash", "PowerShell"}
 SECRET = re.compile(
     r"(sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}|xox[abprs]-[\w-]{10,}"
-    r"|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{5,}|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----)")
-NAMED = re.compile(r"(?i)((?:api[_-]?key|secret|token|passw(?:or)?d|authorization)[\"']?\s*[:=]\s*(?:bearer\s+)?[\"']?)([^\s\"',;]{8,})")
+    r"|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{5,}|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z))")
+NAMED = re.compile(
+    r"(?i)((?:api[_-]?key|secret|token|passw(?:or)?d|pwd|credential|authorization)[\w-]*(?:\\?[\"'])?\s*[:=]\s*"
+    r"(?:(?:bearer|basic|token|digest)\s+)?(?:\\?[\"'])?)([^\s\"',;\\]{6,})")
+FLAG = re.compile(r"(?i)(--?(?:api-?key|secret|token|password|pwd)[\w-]*\s+[\"']?)([^\s\"'-][^\s\"']{5,})")
+LOGIN = re.compile(r"(\b[a-z][a-z0-9+.-]*://[^\s/:@]*:)([^\s/@]+)(@)", re.I)
 NOISE = re.compile(r"^\s*<(?:system-reminder|task-notification|local-command|command-name|command-message|bash-|cross-session)")
 
 
 def hide(text):
-    return NAMED.sub(r"\1[hidden]", SECRET.sub("[hidden]", text))
+    """Best effort: common shapes of keys and passwords, not every secret."""
+    text = LOGIN.sub(r"\1[hidden]\3", SECRET.sub("[hidden]", text))
+    return FLAG.sub(r"\1[hidden]", NAMED.sub(r"\1[hidden]", text))
+
+
+def hide_all(value):
+    if isinstance(value, dict):
+        return {k: hide(f"{k}={v}")[len(k) + 1:] if isinstance(v, str) else hide_all(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [hide_all(v) for v in value]
+    return hide(value) if isinstance(value, str) else value
 
 
 def cut(text, limit):
-    text = text.strip()
+    text = hide(text).strip()   # hide first: cutting can break a key into a shape the patterns miss
     if len(text) <= limit:
         return text
     head = limit // 3
@@ -75,8 +89,26 @@ def read(path):
     return prompts, [calls[i] for i in order], start
 
 
+def find_git():
+    """Look only in absolute PATH folders outside this project. Windows would otherwise run a git.exe the project ships."""
+    here = Path.cwd().resolve()
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        folder = Path(folder.strip('"'))
+        exe = folder / ("git.exe" if os.name == "nt" else "git")
+        if folder.is_absolute() and exe.is_file() and os.access(exe, os.X_OK):
+            real = exe.resolve()
+            if here not in real.parents and not any((up / ".git").exists() and up in real.parents for up in (here, *here.parents)):
+                return str(exe)
+    return None
+
+
+GIT = find_git()
+
+
 def git(*args):
-    r = subprocess.run(["git", *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if not GIT:
+        return ""
+    r = subprocess.run([GIT, *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
     return r.stdout if r.returncode == 0 else ""
 
 
@@ -84,10 +116,24 @@ def changes(start):
     if not git("rev-parse", "--is-inside-work-tree").strip():
         return "(not a git repository)"
     base = (git("rev-list", "-1", f"--before={start}", "HEAD").strip() if start else "") or "HEAD"
-    diff = git("diff", base, "--", ".", ":(exclude)*.md", ":(exclude)*.lock", ":(exclude)package-lock.json")
+    diff = git("diff", "--no-ext-diff", "--no-textconv", base, "--", ".", ":(exclude)*.md", ":(exclude)*.lock", ":(exclude)package-lock.json")
     new = git("ls-files", "--others", "--exclude-standard").strip()
     return "\n\n".join(x for x in (f"```diff\n{cut(diff, 30000)}\n```" if diff.strip() else "(no changes to tracked files)",
                                    f"New files not in git:\n{cut(new, 2000)}" if new else "") if x)
+
+
+def own(folder):
+    """A cloned project could ship .cold-read as a link that points somewhere else."""
+    root = folder.parent.resolve()
+    for p in (folder, folder / ".gitignore", folder / "packet.md"):
+        if os.path.lexists(p) and p.resolve() != root / p.relative_to(folder.parent):
+            sys.exit(f"packet: {p} is a link, refusing to touch it")
+
+
+def write_new(path, text):
+    path.unlink(missing_ok=True)
+    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+        f.write(text)
 
 
 def main():
@@ -100,6 +146,7 @@ def main():
     ap.add_argument("--clean", action="store_true")
     a = ap.parse_args()
     folder = Path(git("rev-parse", "--show-toplevel").strip() or ".").resolve() / ".cold-read"
+    own(folder)
     if a.clean:
         if (folder / "packet.md").is_file():
             shutil.rmtree(folder)
@@ -116,14 +163,14 @@ def main():
         parts += ["> " + cut(p, 4000).replace("\n", "\n> "), ""]
     parts += [f"## Commands and their output ({len(kept_c)} of {len(runs)}, oldest first)", ""]
     for c in kept_c:
-        shown = strip_comments(str(c["input"].get("command", ""))) if c["tool"] in SHELLS else json.dumps(c["input"], ensure_ascii=False)
+        shown = strip_comments(str(c["input"].get("command", ""))) if c["tool"] in SHELLS else json.dumps(hide_all(c["input"]), ensure_ascii=False)
         parts += [f"### {c['tool']}{' (failed)' if c['bad'] else ''}", "````", cut(shown, 1500), "````", "Output:", "````",
                   cut(c["out"], 2500) or "(no output)", "````", ""]
     parts += ["## Code changed since the session began", "", changes(start), ""]
     folder.mkdir(exist_ok=True)
-    (folder / ".gitignore").write_text("*\n", encoding="utf-8")
+    write_new(folder / ".gitignore", "*\n")
     out = folder / "packet.md"
-    out.write_text(hide("\n".join(parts)), encoding="utf-8")
+    write_new(out, hide("\n".join(parts)))
     print(f"packet: {out}\n{len(kept_p)}/{len(prompts)} user messages, {len(kept_c)}/{len(runs)} commands, {out.stat().st_size // 1024} KB")
 
 
