@@ -1,12 +1,12 @@
 {
   "name": "cold-read",
-  "description": "Ask a Claude that knows nothing about your project, without passing on the stuck session's theory",
+  "description": "Ask a Claude that knows nothing about you or your project",
   "owner": { "name": "simgas2-gif" },
   "plugins": [
     {
       "name": "cold-read",
       "source": "./plugins/cold-read",
-      "description": "When a session is stuck, hand the raw facts to a blank Claude and keep the failed diagnosis sealed"
+      "description": "Get a fresh view from a blank Claude: a stuck bug, a decision, an idea, something you are studying, or just for fun"
     }
   ]
 }

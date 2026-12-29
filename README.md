@@ -2,15 +2,25 @@
 
 [한국어](README.ko.md)
 
-A Claude Code plugin for the moment a session is stuck. It hands the raw facts to a second Claude that has never seen your project instructions, and it does not tell that Claude what the stuck one believes.
+Your Claude Code knows your project, your rules and your habits. A blank Claude knows none of that, so it is almost a different tool. This plugin lets the first one ask the second, right inside Claude Code, without telling it what the first one thinks.
 
-```
-/cold-read:ask why does the second customer get the first customer's items?
-```
+## What to use it for
+
+| | Try |
+|---|---|
+| **Getting unstuck** | `/cold-read:ask why does the second customer get the first customer's items?` |
+| **Solving problems** | `/cold-read:ask find the flaw in this plan before I start` |
+| **Insight** | `/cold-read:ask what would an outsider find strange about this project?` |
+| **Studying** | `/cold-read:ask why is the sky blue, and not violet?` |
+| **Fun** | `/cold-read:ask debate: is a hot dog a sandwich?` |
+
+Start it when you take a break and read the answer when you come back. Say "debate" and the two go back and forth up to three times.
+
+We measured only the bug use. The results are [below](#does-it-work). The rest is for you to try.
 
 ## Why
 
-When you ask a stuck session to brief a helper, you depend on its summary. It can leave out the line that matters or build its theory into the question. Here a script picks what to pass on, not the stuck session:
+When you ask a stuck session to brief a helper, you depend on its summary. It can leave out the line that matters or build its theory into the question. For questions about your project, a script picks what to pass on, not the stuck session:
 
 | Passed on | Kept back |
 |---|---|
@@ -19,9 +29,11 @@ When you ask a stuck session to brief a helper, you depend on its summary. It ca
 | Failed tool calls | The list of files it chose to read |
 | The code diff since the session began | Changed `.md` files, which often hold notes |
 
+A question that stands on its own, such as a study question or a debate, is sent alone. Nothing from your project goes with it.
+
 The second Claude is a subagent with `omitClaudeMd: true`, so your `CLAUDE.md` is not loaded for it. It starts by reporting what reached it besides the question. If project instructions leaked in, the run stops.
 
-You get back where the two disagree, the cheapest check that would settle it, and any project fact that rules the new answer out.
+For a bug, you get back where the two disagree, the cheapest check that would settle it, and any project fact that rules the new answer out.
 
 ## Install
 

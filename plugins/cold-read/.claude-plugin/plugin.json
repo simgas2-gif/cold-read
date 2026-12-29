@@ -1,11 +1,11 @@
 {
   "name": "cold-read",
   "displayName": "Cold Read",
-  "version": "0.1.0",
-  "description": "When a session is stuck, hand the raw facts to a blank Claude and keep the failed diagnosis sealed",
+  "version": "0.2.0",
+  "description": "Get a fresh view from a blank Claude: a stuck bug, a decision, an idea, something you are studying, or just for fun",
   "author": { "name": "simgas2-gif" },
   "homepage": "https://github.com/simgas2-gif/cold-read",
   "repository": "https://github.com/simgas2-gif/cold-read",
   "license": "MIT",
-  "keywords": ["debugging", "second-opinion", "review", "subagent"]
+  "keywords": ["debugging", "second-opinion", "brainstorming", "study", "debate", "subagent"]
 }

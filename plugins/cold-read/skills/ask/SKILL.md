@@ -1,7 +1,7 @@
 ---
 name: ask
-description: Ask a blank Claude about the problem this session is stuck on, without passing on this session's theory.
-argument-hint: "[what to ask, in your own words]"
+description: Get a fresh view from a blank Claude: a stuck bug, a decision, an idea, something you are studying, or just for fun. It is not told what this session thinks.
+argument-hint: "[anything you want a fresh view on]"
 disable-model-invocation: true
 allowed-tools:
   - 'Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/packet.py" *)'
@@ -9,9 +9,14 @@ allowed-tools:
   - 'Bash(py -3 "${CLAUDE_SKILL_DIR}/scripts/packet.py" *)'
 ---
 
-This session is stuck, or the user wants a view that is free of this session's assumptions. You are the stuck party. Your theory is the thing to keep out.
+The user wants a view that is free of this session's assumptions, often because this session is stuck. Your own view is the thing to keep out.
 
 The user's question: $ARGUMENTS
+
+## 0. Which kind of question is it?
+
+- **It depends on this project or this conversation**, such as a bug, a design decision or an idea about the user's work: follow every step.
+- **It stands on its own**, such as a study question, a puzzle, a general idea, an opinion or something for fun: skip step 2. In step 3, send only the user's question, verbatim, with nothing about the project and no packet line. Leave out only words meant for you, such as "debate" or "show me where you two differ".
 
 ## 1. Seal your theory
 
@@ -50,9 +55,13 @@ Give the user, in the language they have been using:
 
 If the check only reads or reproduces, run it now and report what happened. If it changes anything, ask first. When you two still disagree after the check, do not blend the answers. Offer the cheapest experiment that separates them.
 
+For a question that is not about a failure, drop the headings above. Give the blank reader's answer, say where you differ and why, and point out what neither of you verified. For studying, show which points you both reached separately and which one of you missed. For fun, keep it fun.
+
+If the user asks for a debate, send your best argument to the same agent, bring back its reply, and repeat up to three times. Then say who changed their mind and on what. Do not make up a compromise.
+
 For a failure, ask once and stop. For a design decision, one more round is allowed: send the same agent the constraints it missed, each one quoted from its source with a date if it has one, and ask whether each constraint still has to hold.
 
-Finish by deleting the packet:
+If you built a packet, finish by deleting it:
 
 ```
 python3 "${CLAUDE_SKILL_DIR}/scripts/packet.py" --clean
