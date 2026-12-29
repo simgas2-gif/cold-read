@@ -1,4 +1,4 @@
-import http.client, json, os, shutil, socket, subprocess, sys, tempfile, time, unittest
+import hmac, http.client, json, os, shutil, socket, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -110,6 +110,8 @@ class App(unittest.TestCase):
         self.assertEqual(self.call("/", method="GET", Host="evil.example")[0], 403)
         self.assertEqual(self.call("/state", Host="evil.example")[0], 403)
         self.assertNotIn(b"KEY'", self.call("/", method="GET")[1].replace(b"X-Key", b""))
+        proof = hmac.new(b"KEY", b"abc", "sha256").hexdigest()
+        self.assertEqual(self.call("/who?abc", method="GET", key="")[1]["proof"], proof)
         # The window's ticket works once, and only on this computer's own door.
         ticket = self.call("/ticket")[1]["ticket"]
         self.assertEqual(self.call("/enter", key="", **{"X-Ticket": "wrong"})[0], 403)

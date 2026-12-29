@@ -249,7 +249,7 @@ class Talk:
 
 
 lock = threading.RLock()
-now = {"talk": None, "seen": time.time(), "key": "", "phone": [], "phone_key": "", "ticket": ""}
+now = {"talk": None, "seen": time.time(), "key": "", "phone": [], "phone_key": "", "ticket": "", "until": 0}
 
 
 def addresses():
@@ -330,7 +330,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif path == "/icon.png":
             self.send((HERE / "icon.png").read_bytes(), "image/png")
         elif path == "/who" and self.local:
-            self.send({"app": APP})
+            self.send({"app": APP, "proof": proof(now["key"], self.path.partition("?")[2][:80])})
         else:
             self.send(b"", "text/plain", 404)
 
@@ -338,7 +338,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path == "/enter" and self.local and self.allowed():
             with lock:
                 ticket, now["ticket"] = now["ticket"], ""
-            good = ticket and hmac.compare_digest((self.headers.get("X-Ticket") or "").encode(), ticket.encode())
+            good = ticket and time.time() < now["until"] and hmac.compare_digest((self.headers.get("X-Ticket") or "").encode(), ticket.encode())
             return self.send({"key": now["key"]} if good else {"denied": True}, code=200 if good else 403)
         key = now["key"] if self.local else now["phone_key"]
         given = self.headers.get("X-Key") or ""
@@ -361,7 +361,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send({}, code=403)
             with lock:
                 if self.path == "/ticket":
-                    now["ticket"] = secrets.token_urlsafe(18)
+                    now["ticket"], now["until"] = secrets.token_urlsafe(18), time.time() + 60
                     return self.send({"ticket": now["ticket"]})
                 if self.path == "/quit":
                     self.send({})
@@ -443,10 +443,14 @@ def stop():
     done.set()
 
 
+def proof(key, nonce):
+    return hmac.new(key.encode(), nonce.encode(), "sha256").hexdigest()
+
+
 def ask(path, method="GET", timeout=2):
     c = http.client.HTTPConnection("127.0.0.1", PORT, timeout=timeout)
     try:
-        c.request(method, path, "{}" if method == "POST" else None, {"X-Key": conf().get("key", "")})
+        c.request(method, path, "{}" if method == "POST" else None, {"X-Key": conf().get("key", "")} if method == "POST" else {})
         r = c.getresponse()
         return json.loads(r.read() or b"null") if r.status == 200 else None
     except (OSError, ValueError, http.client.HTTPException):
@@ -456,7 +460,10 @@ def ask(path, method="GET", timeout=2):
 
 
 def up():
-    return (ask("/who") or {}).get("app") == APP
+    """Is it really our server on that port? It has to prove that it knows the key before it is sent anything."""
+    key, nonce = conf().get("key"), secrets.token_hex(16)
+    said = (ask(f"/who?{nonce}") or {}).get("proof") if key else None
+    return isinstance(said, str) and hmac.compare_digest(said.encode(), proof(key, nonce).encode())
 
 
 def run():
