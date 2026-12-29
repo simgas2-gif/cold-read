@@ -32,8 +32,14 @@ class Hide(unittest.TestCase):
         for text in ("the token expired yesterday", "http://localhost:8080/path", "KeyError: 'secret'", "git log --oneline -5"):
             self.assertEqual(packet.hide(text), text)
 
+    def test_long_values_and_wide_gaps(self):
+        long = "k" * 12000 + V
+        for text in (f"token={long}", f"--token {long}", f"redis://bob:{long}@host/0", "Password" + " " * 60 + ": " + V,
+                     f'--token-header "Authorization: Bearer {V}"', f"--token abcdefgh password: {V}"):
+            self.assertNotIn(V, packet.hide(text), text[:30])
+
     def test_long_lines_stay_fast(self):
-        for text in ("token-" * 20000, " a=b " * 50000, "x" * 300000, "secret=" * 20000, "a://b:" * 20000):
+        for text in ("token-" * 20000, " a=b " * 50000, "x" * 300000, "secret=" * 20000, "a://b:" * 20000, "eyJ" * 100000, "token= " * 40000, "a:b@" * 50000):
             begin = time.monotonic()
             packet.hide(text)
             self.assertLess(time.monotonic() - begin, 5, text[:12])
