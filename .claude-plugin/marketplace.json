@@ -1,0 +1,12 @@
+{
+  "name": "cold-read",
+  "description": "Ask a Claude that knows nothing about your project, without passing on the stuck session's theory",
+  "owner": { "name": "simgas2-gif" },
+  "plugins": [
+    {
+      "name": "cold-read",
+      "source": "./plugins/cold-read",
+      "description": "When a session is stuck, hand the raw facts to a blank Claude and keep the failed diagnosis sealed"
+    }
+  ]
+}
