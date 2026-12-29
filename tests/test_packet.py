@@ -38,8 +38,15 @@ class Hide(unittest.TestCase):
                      f'--token-header "Authorization: Bearer {V}"', f"--token abcdefgh password: {V}"):
             self.assertNotIn(V, packet.hide(text), text[:30])
 
+    def test_values_that_touch(self):
+        jwt = "eyJ" + "a" * 20 + "." + "b" * 20 + "." + V
+        for text in (f"--password ab,cd;{V}", f"DB_SECRET=redis://bob:ab,cd;{V}@host/0", f"password =\ntoken = {V}",
+                     f"\\n{jwt}", f"%3D{jwt}", f"x_{jwt}", f"secret=short token={V}"):
+            self.assertNotIn(V, packet.hide(text), text[:30])
+        self.assertEqual(packet.hide("see docs.example-site-name.organization"), "see docs.example-site-name.organization")
+
     def test_long_lines_stay_fast(self):
-        for text in ("token-" * 20000, " a=b " * 50000, "x" * 300000, "secret=" * 20000, "a://b:" * 20000, "eyJ" * 100000, "token= " * 40000, "a:b@" * 50000):
+        for text in ("token-" * 20000, " a=b " * 50000, "x" * 300000, "secret=" * 20000, "a://b:" * 20000, "eyJ" * 100000, "token= " * 40000, "a:b@" * 50000, "--token " * 40000, "abc." * 80000):
             begin = time.monotonic()
             packet.hide(text)
             self.assertLess(time.monotonic() - begin, 5, text[:12])

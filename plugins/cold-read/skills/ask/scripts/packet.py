@@ -10,13 +10,15 @@ from pathlib import Path
 SHELLS = {"Bash", "PowerShell"}
 SECRET = re.compile(
     r"(sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}|xox[abprs]-[\w-]{10,}"
-    r"|(?<![\w-])eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{5,}|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z))")
+    r"|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z))")
 # These find where a value starts. hide() then walks to where it really ends, so length does not matter.
 WORDS = r"(?:api[_-]?key|secret|token|passw(?:or)?d|pwd|credential|authorization)[\w-]{0,40}"
-NAMED = re.compile(r"(?i)" + WORDS + r"(?:\\?[\"'])?\s{0,200}[:=]\s{0,200}(?:(?:bearer|basic|token|digest)\s{1,200})?(?:\\?[\"'])?")
-FLAG = re.compile(r"(?i)--?" + WORDS + r"\s{1,200}[\"']?(?!-)")
-LOGIN = re.compile(r"(?i)\b[a-z][a-z0-9+.-]{0,20}://[^\s/:@]{0,200}:")
+NAMED = re.compile(r"(?i)(?=" + WORDS + r"(?:\\?[\"'])?\s{0,200}[:=]\s{0,200}(?:(?:bearer|basic|token|digest)\s{1,200})?(?:\\?[\"'])?())")
+FLAG = re.compile(r"(?i)--?" + WORDS + r"\s{1,200}[\"']?()(?!-)")
+LOGIN = re.compile(r"(?i)\b[a-z][a-z0-9+.-]{0,20}://[^\s/:@]{0,200}:()")
+THREE_PARTS = re.compile(r"(?<![\w-])([\w-]+)\.[\w-]{10,}\.[\w-]{5,}")
 VALUE = re.compile(r"(?:[^\s\"',;\\]|\\(?![\"']))*")
+FLAG_VALUE = re.compile(r"[^\s\"']*")
 PLACE = re.compile(r"[^\s/]*")
 NOISE = re.compile(r"^\s*<(?:system-reminder|task-notification|local-command|command-name|command-message|bash-|cross-session)")
 
@@ -24,19 +26,29 @@ NOISE = re.compile(r"^\s*<(?:system-reminder|task-notification|local-command|com
 def hide(text):
     """Best effort: common shapes of keys and passwords, not every secret."""
     text = SECRET.sub("[hidden]", text)
-    starts = [(m.end(), "value") for rx in (NAMED, FLAG) for m in rx.finditer(text)] + [(m.end(), "login") for m in LOGIN.finditer(text)]
+    spans = []
+    for m in THREE_PARTS.finditer(text):   # signed web tokens
+        at = m.group(1).find("eyJ")
+        if at >= 0:
+            spans.append((m.start() + at, m.end()))
+    for rx, walk in ((NAMED, VALUE), (FLAG, FLAG_VALUE), (LOGIN, PLACE)):
+        done = 0
+        for m in rx.finditer(text):
+            start = m.start(1)
+            if start < done:   # same kind, so it would end at the same place
+                continue
+            stop = done = walk.match(text, start).end()
+            if walk is PLACE:
+                stop = text.rfind("@", start, stop)
+            elif stop - start < 6:
+                continue
+            if stop > start:
+                spans.append((start, stop))
     out, done = [], 0
-    for start, kind in sorted(starts):
-        if start < done:
-            continue
-        if kind == "login":
-            stop = text.rfind("@", start, PLACE.match(text, start).end())
-        else:
-            stop = VALUE.match(text, start).end()
-            stop = stop if stop - start >= 6 else -1
-        if stop > start:
+    for start, stop in sorted(spans):
+        if start >= done:
             out += [text[done:start], "[hidden]"]
-            done = stop
+        done = max(done, stop)
     return "".join(out) + text[done:]
 
 
