@@ -1,11 +1,11 @@
 {
   "name": "cold-read",
   "displayName": "Cold Read",
-  "version": "0.2.0",
-  "description": "Get a fresh view from a blank Claude: a stuck bug, a decision, an idea, something you are studying, or just for fun",
+  "version": "0.3.0",
+  "description": "Let Opus, Fable and other Claudes, with your setup or blank, fill each other's gaps on a bug, a decision, an idea, studying or just for fun",
   "author": { "name": "simgas2-gif" },
   "homepage": "https://github.com/simgas2-gif/cold-read",
   "repository": "https://github.com/simgas2-gif/cold-read",
   "license": "MIT",
-  "keywords": ["debugging", "second-opinion", "brainstorming", "study", "debate", "subagent"]
+  "keywords": ["debugging", "second-opinion", "brainstorming", "study", "debate", "opus", "fable", "subagent"]
 }

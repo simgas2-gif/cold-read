@@ -2,21 +2,55 @@
 
 [한국어](README.ko.md)
 
-Your Claude Code knows your project, your rules and your habits. A blank Claude knows none of that, so it is almost a different tool. This plugin lets the first one ask the second, right inside Claude Code, without telling it what the first one thinks.
+Opus and Fable see the same problem differently. So do a Claude that has your setup and one that has nothing. This plugin sits them down together inside Claude Code and lets them fill each other's gaps until the goal is reached.
+
+```
+/cold-read:duo opus mine vs fable blank: why do orders get mixed up?
+```
+
+## Pick who talks
+
+A seat is a model plus a setup. Take two to four.
+
+| | With your setup (`mine`) | With nothing (`blank`) |
+|---|---|---|
+| **Opus** | knows your rules, digs deep | digs deep, no habits |
+| **Fable** | knows your rules, looks wide | looks wide, no habits |
+| **Sonnet, Haiku** | lighter and cheaper | lighter and cheaper |
+
+Two pairings matter most, because the voices differ in both model and setup and so overlap least:
+
+- **`opus mine vs fable blank`**: Opus works with your rules, and an outsider looks wide.
+- **`fable mine vs opus blank`**: Fable thinks wide with your rules, and an outsider digs deep.
+
+If you name nobody, a menu offers these two first, with your current model on the `mine` side. `all four` runs both pairings at once. Any other mix works too, such as `opus mine vs fable mine`.
+
+"Your setup" means your `CLAUDE.md` and project instructions. Output styles are not passed to these seats.
+
+## How they reach a goal
+
+In our own use, Fable 5.2 considers more possibilities, while Opus 5.6 solves a given problem a little better but can frame it too narrowly. So the jobs differ:
+
+1. **Apart.** Fable lists clearly different possibilities. Opus takes the likeliest one down to evidence. Neither sees the other's answer.
+2. **Together.** Fable says what the deep look missed. Opus tests the other possibilities and drops them or changes its answer. Their words are passed on as written.
+3. **Check.** When a cheap check can settle something, it is run and both get the result.
+4. They stop when the goal is reached or a round adds nothing new, after four rounds at most. You get the answer, what each one added, who changed their mind, and what is still open.
+
+You can also ask for a plain debate, or just let them talk for fun.
 
 ## What to use it for
 
 | | Try |
 |---|---|
 | **Getting unstuck** | `/cold-read:ask why does the second customer get the first customer's items?` |
-| **Solving problems** | `/cold-read:ask find the flaw in this plan before I start` |
-| **Insight** | `/cold-read:ask what would an outsider find strange about this project?` |
+| **Solving problems** | `/cold-read:duo fable mine vs opus blank: find the flaw in this plan before I start` |
+| **Insight** | `/cold-read:duo all four: what would an outsider find strange about this project?` |
 | **Studying** | `/cold-read:ask why is the sky blue, and not violet?` |
-| **Fun** | `/cold-read:ask debate: is a hot dog a sandwich?` |
+| **Fun** | `/cold-read:duo opus blank vs fable blank, debate: is a hot dog a sandwich?` |
 
-Start it when you take a break and read the answer when you come back. Say "debate" and the two go back and forth up to three times.
+`ask` is the quick one: a single blank Claude, on a different model from yours unless you name one. `duo` is the conversation. Start it when you take a break and read the answer when you come back.
 
-We measured only the bug use. The results are [below](#does-it-work). The rest is for you to try.
+We measured only `ask` on bugs. The results are [below](#does-it-work). Whether two models together beat one is our experience, not a measurement.
 
 ## Why
 
@@ -31,7 +65,7 @@ When you ask a stuck session to brief a helper, you depend on its summary. It ca
 
 A question that stands on its own, such as a study question or a debate, is sent alone. Nothing from your project goes with it.
 
-The second Claude is a subagent with `omitClaudeMd: true`, so your `CLAUDE.md` is not loaded for it. It starts by reporting what reached it besides the question. If project instructions leaked in, the run stops.
+A blank Claude is a subagent with `omitClaudeMd: true`, so your `CLAUDE.md` is not loaded for it. It starts by reporting what reached it besides the question. If project instructions leaked in, the run stops.
 
 For a bug, you get back where the two disagree, the cheapest check that would settle it, and any project fact that rules the new answer out.
 
@@ -46,7 +80,7 @@ You need Claude Code 2.1.271 or later and Python 3.9 or later. It runs on your o
 
 ## Does it work?
 
-We tried it on ten real bugs from our own projects. Each one had already cost at least one wrong diagnosis or failed fix (seven had two or more), and each had a known cause from the fix that finally worked. The helper got the code as it was just before that fix, plus the symptom and what had been tried. It could only read. One attempt each, Claude Opus 5.6, graded blind against the known cause.
+We tried it on ten real bugs from our own projects. Each one had already cost at least one wrong diagnosis or failed fix (seven had two or more), and each had a known cause from the fix that finally worked. The helper got the code as it was just before that fix, plus the symptom and what had been tried. It could only read. One attempt each, Claude Opus 5.6 in every row, graded blind against the known cause.
 
 | Helper | Told the old wrong theory? | Right cause named first |
 |---|---|---|
@@ -69,9 +103,11 @@ So the useful part is probably the fresh start and the facts copied without a re
 
 ## Limits
 
-- It is the same model twice. When both agree, that is weak evidence.
+- All of them are Claudes. When they agree, that is weak evidence, above all on the same model.
+- `duo` uses several times the tokens of one answer, and Fable costs more than Opus. If your plan has no access to a model, the plugin says so and uses the one you have.
 - Your own words are passed on as they are. If you named a cause in the chat, the second Claude sees it. It is told to treat that as a claim to check.
 - Comments in the changed code can carry the old theory too.
+- A blank Claude can still pick up a `CLAUDE.md` that sits in a subfolder when it reads files there.
 - A `SubagentStart` hook still adds its text to the second Claude. The report line shows it.
 - The script hides common shapes of keys and passwords before it writes the packet. It cannot catch every secret.
 - The packet is written to `.cold-read/` in your project, ignored by git, and deleted at the end. If a run is cut short, delete the folder yourself.
@@ -81,7 +117,7 @@ So the useful part is probably the fresh start and the facts copied without a re
 
 These come from our own use, not from a benchmark.
 
-- Do not give the second Claude a personality or a side. Give it facts and a question.
+- Do not give a Claude a personality. Give it facts, a question and at most a job.
 - Ask for the one check that would prove it wrong, not for a list of ideas.
 - For a bug, ask once. For a design decision, allow one more round, and bring each constraint with its source.
 - When the two still disagree, run the cheapest experiment. Do not blend the answers.

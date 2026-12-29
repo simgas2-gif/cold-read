@@ -13,6 +13,8 @@ The user wants a view that is free of this session's assumptions, often because 
 
 The user's question: $ARGUMENTS
 
+Which model answers: if the user named one (`opus`, `fable`, `sonnet` or `haiku`), use it and leave the name out of the question you pass on. Otherwise use a different model from this session's, because a different model has different blind spots: `fable` when this session runs on Opus, `opus` when it runs on anything else. Set it with the `model` parameter of the Agent tool. If that model is not available on this account, use this session's model and tell the user.
+
 ## 0. Which kind of question is it?
 
 - **It depends on this project or this conversation**, such as a bug, a design decision or an idea about the user's work: follow every step.
@@ -49,7 +51,7 @@ If the answer starts with `BLANK: no`, tell the user what leaked in and stop. Th
 
 Give the user, in the language they have been using:
 
-- **Where you two split**: one line. If you agree, say so plainly. Agreement between two copies of the same model is weak evidence, so do not present it as confirmation.
+- **Where you two split**: one line. If you agree, say so plainly. Agreement between two Claudes is weak evidence, above all when both run on the same model, so do not present it as confirmation. Name the model that answered.
 - **The next check**: the blank reader's cheapest check, and what each result would mean.
 - **What it could not know**: any fact from this project that rules its answer out. Quote the source, such as the file, the log line or the user's message. Do not rule it out from your own theory.
 
