@@ -41,7 +41,7 @@ class Hide(unittest.TestCase):
     def test_values_that_touch(self):
         jwt = "eyJ" + "a" * 20 + "." + "b" * 20 + "." + V
         for text in (f"--password ab,cd;{V}", f"DB_SECRET=redis://bob:ab,cd;{V}@host/0", f"password =\ntoken = {V}",
-                     f"\\n{jwt}", f"%3D{jwt}", f"x_{jwt}", f"secret=short token={V}"):
+                     f"\\n{jwt}", f"%3D{jwt}", f"x_{jwt}", f"v1.{jwt}", f"session.{jwt}", f"a.b.{jwt}", f"secret=short token={V}"):
             self.assertNotIn(V, packet.hide(text), text[:30])
         self.assertEqual(packet.hide("see docs.example-site-name.organization"), "see docs.example-site-name.organization")
 
@@ -57,6 +57,8 @@ class Hide(unittest.TestCase):
 
     def test_tool_input(self):
         self.assertNotIn(V, json.dumps(packet.hide_all({"password": V, "a": [{"apiKey": V}]})))
+        self.assertEqual(packet.hide_all({"pwd": "ab1", "secret": 1234, "tokens": ["x"], "path": "a.py"}),
+                         {"pwd": "[hidden]", "secret": "[hidden]", "tokens": "[hidden]", "path": "a.py"})
 
 
 class Run(unittest.TestCase):
@@ -118,6 +120,12 @@ class Run(unittest.TestCase):
         r = subprocess.run([sys.executable, "-c", code, str(SCRIPT.parent)], cwd=self.repo, capture_output=True, text=True,
                            env={**os.environ, "PATH": str(link)})
         self.assertEqual(r.stdout.strip(), "None", r.stderr)
+
+    def test_says_when_git_is_missing(self):
+        r = self.run_it("--session", SID, PATH=str(self.conf))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("WARNING", r.stderr)
+        self.assertIn("code changes are missing", (self.repo / ".cold-read/packet.md").read_text(encoding="utf-8"))
 
     def test_ignores_git_inside_the_project(self):
         (self.repo / "note.txt").write_text("x")

@@ -16,7 +16,7 @@ WORDS = r"(?:api[_-]?key|secret|token|passw(?:or)?d|pwd|credential|authorization
 NAMED = re.compile(r"(?i)(?=" + WORDS + r"(?:\\?[\"'])?\s{0,200}[:=]\s{0,200}(?:(?:bearer|basic|token|digest)\s{1,200})?(?:\\?[\"'])?())")
 FLAG = re.compile(r"(?i)--?" + WORDS + r"\s{1,200}[\"']?()(?!-)")
 LOGIN = re.compile(r"(?i)\b[a-z][a-z0-9+.-]{0,20}://[^\s/:@]{0,200}:()")
-THREE_PARTS = re.compile(r"(?<![\w-])([\w-]+)\.[\w-]{10,}\.[\w-]{5,}")
+DOTTED = re.compile(r"[\w-]+(?:\.[\w-]+){2,}")
 VALUE = re.compile(r"(?:[^\s\"',;\\]|\\(?![\"']))*")
 FLAG_VALUE = re.compile(r"[^\s\"']*")
 PLACE = re.compile(r"[^\s/]*")
@@ -27,9 +27,9 @@ def hide(text):
     """Best effort: common shapes of keys and passwords, not every secret."""
     text = SECRET.sub("[hidden]", text)
     spans = []
-    for m in THREE_PARTS.finditer(text):   # signed web tokens
-        at = m.group(1).find("eyJ")
-        if at >= 0:
+    for m in DOTTED.finditer(text):   # signed web tokens
+        at = m.group().find("eyJ")
+        if at >= 0 and m.group().count(".", at) >= 2:
             spans.append((m.start() + at, m.end()))
     for rx, walk in ((NAMED, VALUE), (FLAG, FLAG_VALUE), (LOGIN, PLACE)):
         done = 0
@@ -54,7 +54,7 @@ def hide(text):
 
 def hide_all(value):
     if isinstance(value, dict):
-        return {k: hide(f"{k}={v}")[len(k) + 1:] if isinstance(v, str) else hide_all(v) for k, v in value.items()}
+        return {k: "[hidden]" if re.search(WORDS, str(k), re.I) and not isinstance(v, dict) else hide_all(v) for k, v in value.items()}
     if isinstance(value, list):
         return [hide_all(v) for v in value]
     return hide(value) if isinstance(value, str) else value
@@ -142,6 +142,8 @@ def git(*args):
 
 
 def changes(start):
+    if not GIT:
+        return "(git was not found outside this project, so the code changes are missing here)"
     if not git("rev-parse", "--is-inside-work-tree").strip():
         return "(not a git repository)"
     base = (git("rev-list", "-1", f"--before={start}", "HEAD").strip() if start else "") or "HEAD"
@@ -201,6 +203,8 @@ def main():
     out = folder / "packet.md"
     write_new(out, hide("\n".join(parts)))
     print(f"packet: {out}\n{len(kept_p)}/{len(prompts)} user messages, {len(kept_c)}/{len(runs)} commands, {out.stat().st_size // 1024} KB")
+    if not GIT:
+        print("packet: WARNING git was not found outside this project, so the packet has no code changes", file=sys.stderr)
 
 
 if __name__ == "__main__":

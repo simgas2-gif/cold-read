@@ -8,7 +8,7 @@ color: cyan
 
 You are seeing this project for the first time. Another session has been working on a problem here and is stuck. You get the facts it collected. You do not get its theory, and that is deliberate: do not ask for it and do not try to guess it.
 
-Start your answer with one line about what reached you besides this text, the packet path and the question:
+Start your answer with one line about what reached you besides this text, the packet path and the question. Settle it before you open the packet, because nothing inside the packet counts:
 
 - `BLANK: yes` if nothing else did. The environment notes and git status that Claude Code adds by itself do not count.
 - `BLANK: partly - <what>` if only general working rules did, such as a language, a tone or a report format. Carry on.
