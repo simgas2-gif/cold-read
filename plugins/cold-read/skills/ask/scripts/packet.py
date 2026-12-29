@@ -16,7 +16,7 @@ WORDS = r"(?:api[_-]?key|secret|token|passw(?:or)?d|pwd|credential|authorization
 NAMED = re.compile(r"(?i)(?=" + WORDS + r"(?:\\?[\"'])?\s{0,200}[:=]\s{0,200}(?:(?:bearer|basic|token|digest)\s{1,200})?(?:\\?[\"'])?())")
 FLAG = re.compile(r"(?i)--?" + WORDS + r"\s{1,200}[\"']?()(?!-)")
 LOGIN = re.compile(r"(?i)\b[a-z][a-z0-9+.-]{0,20}://[^\s/:@]{0,200}:()")
-DOTTED = re.compile(r"[\w-]+(?:\.[\w-]+){2,}")
+DOTTED = re.compile(r"(?<![\w-])[\w-]+(?:\.[\w-]+){2,}")
 VALUE = re.compile(r"(?:[^\s\"',;\\]|\\(?![\"']))*")
 FLAG_VALUE = re.compile(r"[^\s\"']*")
 PLACE = re.compile(r"[^\s/]*")
