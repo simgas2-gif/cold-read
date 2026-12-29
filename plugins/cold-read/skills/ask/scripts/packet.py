@@ -11,18 +11,25 @@ SHELLS = {"Bash", "PowerShell"}
 SECRET = re.compile(
     r"(sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}|xox[abprs]-[\w-]{10,}"
     r"|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{5,}|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z))")
-NAMED = re.compile(
-    r"(?i)((?:api[_-]?key|secret|token|passw(?:or)?d|pwd|credential|authorization)[\w-]*(?:\\?[\"'])?\s*[:=]\s*"
-    r"(?:(?:bearer|basic|token|digest)\s+)?(?:\\?[\"'])?)((?:[^\s\"',;\\]|\\(?![\"'])){6,})")
-FLAG = re.compile(r"(?i)(--?(?:api-?key|secret|token|password|pwd)[\w-]*\s+[\"']?)([^\s\"'-][^\s\"']{5,})")
-LOGIN = re.compile(r"(\b[a-z][a-z0-9+.-]*://[^\s/:@]*:)([^\s/]+)(@)", re.I)
+# every repeat has a ceiling, so a huge log line cannot stall the script
+NAMED = re.compile(   # a lookahead, so that every name is found even when one value runs into the next name
+    r"(?i)(?=(?:api[_-]?key|secret|token|passw(?:or)?d|pwd|credential|authorization)[\w-]{0,40}(?:\\?[\"'])?\s{0,9}[:=]\s{0,9}"
+    r"(?:(?:bearer|basic|token|digest)\s{1,9})?(?:\\?[\"'])?((?:[^\s\"',;\\]|\\(?![\"'])){6,2000}))")
+FLAG = re.compile(r"(?i)(--?(?:api-?key|secret|token|password|pwd)[\w-]{0,40}\s{1,9}[\"']?)([^\s\"'-][^\s\"']{5,2000})")
+LOGIN = re.compile(r"(\b[a-z][a-z0-9+.-]{0,20}://[^\s/:@]{0,200}:)([^\s/]{1,500})(@)", re.I)
 NOISE = re.compile(r"^\s*<(?:system-reminder|task-notification|local-command|command-name|command-message|bash-|cross-session)")
 
 
 def hide(text):
     """Best effort: common shapes of keys and passwords, not every secret."""
     text = LOGIN.sub(r"\1[hidden]\3", SECRET.sub("[hidden]", text))
-    return FLAG.sub(r"\1[hidden]", NAMED.sub(r"\1[hidden]", text))
+    text = FLAG.sub(r"\1[hidden]", text)
+    out, end = [], 0
+    for start, stop in sorted(m.span(1) for m in NAMED.finditer(text)):
+        if start >= end:
+            out += [text[end:start], "[hidden]"]
+        end = max(end, stop)
+    return "".join(out) + text[end:]
 
 
 def hide_all(value):

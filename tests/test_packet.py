@@ -1,4 +1,4 @@
-import json, os, secrets, subprocess, sys, tempfile, unittest
+import json, os, secrets, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).parent.parent / "plugins/cold-read/skills/ask/scripts/packet.py"
@@ -24,11 +24,19 @@ class Hide(unittest.TestCase):
     def test_awkward_passwords(self):
         for shape in ("password=ab\\%s", 'password="ab\\cd\\%s"', "postgres://bob:p@ss@%s@db/x"):
             self.assertNotIn(V, packet.hide(shape % V), shape)
+        for gap in ("\\n", "\\r\\n", "\n", "&", " "):
+            self.assertNotIn(V, packet.hide(f"token=abcdefgh{gap}secret: {V}{gap}end"), repr(gap))
         self.assertIn("@db/x", packet.hide("postgres://bob:p@ss@db/x"))
 
     def test_ordinary_text_survives(self):
         for text in ("the token expired yesterday", "http://localhost:8080/path", "KeyError: 'secret'", "git log --oneline -5"):
             self.assertEqual(packet.hide(text), text)
+
+    def test_long_lines_stay_fast(self):
+        for text in ("token-" * 20000, " a=b " * 50000, "x" * 300000, "secret=" * 20000, "a://b:" * 20000):
+            begin = time.monotonic()
+            packet.hide(text)
+            self.assertLess(time.monotonic() - begin, 5, text[:12])
 
     def test_hidden_before_cut(self):
         for pad in range(60):
