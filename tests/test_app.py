@@ -48,8 +48,8 @@ class App(unittest.TestCase):
         p.kill()
         p.wait()
 
-    def call(self, path, body=None, key="KEY", port=None, method="POST", **headers):
-        c = http.client.HTTPConnection("127.0.0.1", port or self.port, timeout=15)
+    def call(self, path, body=None, key="KEY", port=None, method="POST", ip="127.0.0.1", **headers):
+        c = http.client.HTTPConnection(ip, port or self.port, timeout=15)
         c.request(method, path, json.dumps(body or {}) if method == "POST" else None, {"X-Key": key, **headers})
         r = c.getresponse()
         data = r.read()
@@ -90,6 +90,9 @@ class App(unittest.TestCase):
         second = next(s["got"] for s in got if s["model"] == "fable")
         self.assertIn("opus 말 1", second)
         self.assertIn("끼어든 말", second)
+        if os.name != "nt":
+            for p in (self.home / "talks").glob("*.md"):
+                self.assertEqual(p.stat().st_mode & 0o77, 0)
         saved = next((self.home / "talks").glob("*.md")).read_text(encoding="utf-8")
         for w in ("주제 하나", "Opus (mine)", "Fable (blank)", "끼어든 말", "fable 말 2"):
             self.assertIn(w, saved)
@@ -106,33 +109,49 @@ class App(unittest.TestCase):
         self.assertEqual(self.call("/state", key="")[0], 403)
         self.assertEqual(self.call("/", method="GET", Host="evil.example")[0], 403)
         self.assertEqual(self.call("/state", Host="evil.example")[0], 403)
-        self.assertIn(b"'KEY'", self.call("/", method="GET")[1])
+        self.assertNotIn(b"KEY'", self.call("/", method="GET")[1].replace(b"X-Key", b""))
+        # The window's ticket works once, and only on this computer's own door.
+        ticket = self.call("/ticket")[1]["ticket"]
+        self.assertEqual(self.call("/enter", key="", **{"X-Ticket": "wrong"})[0], 403)
+        self.assertEqual(self.call("/enter", key="", **{"X-Ticket": ticket})[0], 403)
+        ticket = self.call("/ticket")[1]["ticket"]
+        self.assertEqual(self.call("/enter", key="", **{"X-Ticket": ticket})[1], {"key": "KEY"})
+        self.assertEqual(self.call("/enter", key="", **{"X-Ticket": ticket})[0], 403)
+        self.assertEqual(self.call("/enter", key="", **{"X-Ticket": ""})[0], 403)
+        if os.name != "nt":
+            self.call("/phone/off")             # writes the settings again
+            self.assertEqual((self.home / "config.json").stat().st_mode & 0o77, 0)
         self.assertEqual(self.call("/start", {"seats": [{"model": "x", "setup": "mine"}] * 2})[0], 400)
         phone = self.port + 1
         with self.assertRaises(OSError):
             self.call("/state", port=phone)
         d = self.call("/phone/on")[1]
+        if d.get("none"):
+            self.skipTest("this machine has no network address")
         self.assertTrue(d["on"])
+        ip = json.loads((self.home / "config.json").read_text(encoding="utf-8"))["phone_at"][0]
+        with self.assertRaises(OSError):
+            self.call("/state", port=phone)     # open on the shown addresses only
         for link in d["links"]:
             self.assertIn("<svg", link["qr"])
         key = json.loads((self.home / "config.json").read_text(encoding="utf-8"))["phone_key"]
-        page = self.call("/", port=phone, method="GET")[1]
-        self.assertNotIn(b"'KEY'", page)
+        page = self.call("/", port=phone, method="GET", ip=ip)[1]
+        self.assertEqual(self.call("/enter", port=phone, key="", ip=ip, **{"X-Ticket": "x"})[0], 403)
         self.assertNotIn(key.encode(), page)
-        self.assertEqual(self.call("/state", port=phone)[0], 403)
-        self.assertEqual(self.call("/state", port=phone, key=key)[0], 200)
-        for path in ("/phone", "/phone/off", "/quit"):
-            self.assertEqual(self.call(path, port=phone, key=key)[0], 403)
+        self.assertEqual(self.call("/state", port=phone, ip=ip)[0], 403)
+        self.assertEqual(self.call("/state", port=phone, key=key, ip=ip)[0], 200)
+        for path in ("/phone", "/phone/off", "/quit", "/ticket"):
+            self.assertEqual(self.call(path, port=phone, key=key, ip=ip)[0], 403)
         # It stays open for the phone after a restart, and closing it makes the old code useless.
         self.stop(self.srv)
         self.start()
-        self.assertEqual(self.call("/state", port=phone, key=key)[0], 200)
+        self.assertEqual(self.call("/state", port=phone, key=key, ip=ip)[0], 200)
         self.assertFalse(self.call("/phone/off")[1]["on"])
         time.sleep(.8)
         with self.assertRaises(OSError):
-            self.call("/state", port=phone, key=key)
+            self.call("/state", port=phone, key=key, ip=ip)
         self.assertTrue(self.call("/phone/on")[1]["on"])
-        self.assertEqual(self.call("/state", port=phone, key=key)[0], 403)
+        self.assertEqual(self.call("/state", port=phone, key=key, ip=ip)[0], 403)
 
     def test_another_screen_moves_on(self):
         _, t = self.call("/start", {"topic": "x", "seats": SEATS})
@@ -164,10 +183,14 @@ class App(unittest.TestCase):
             (app / name).write_bytes((APP / name).read_bytes())
         link = server.make_icon(app, folder)
         self.assertTrue(link.exists())
-        if sys.platform == "darwin":
+        if os.name == "nt":
+            raw = link.read_bytes()
+            for part in (str(app / "server.py"), "--open", str(app / "icon.ico")):
+                self.assertIn(part.encode("utf-16-le"), raw)
+        elif sys.platform == "darwin":
             subprocess.run(["plutil", "-lint", str(link / "Contents/Info.plist")], check=True, stdout=subprocess.DEVNULL)
             subprocess.run(["sh", "-n", str(link / "Contents/MacOS/run")], check=True)
-        elif os.name != "nt":
+        else:
             self.assertIn(str(app / "server.py"), link.read_text(encoding="utf-8"))
 
 

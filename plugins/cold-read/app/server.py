@@ -76,7 +76,7 @@ def save_conf(c):
 
 def find_claude():
     for p in (shutil.which("claude"), Path.home() / ".local/bin" / ("claude.exe" if WIN else "claude")):
-        if p and Path(p).is_file():
+        if p and Path(p).is_absolute() and Path(p).is_file():
             return str(p)
     return None
 
@@ -249,7 +249,7 @@ class Talk:
 
 
 lock = threading.RLock()
-now = {"talk": None, "seen": time.time(), "key": "", "phone": None, "phone_key": ""}
+now = {"talk": None, "seen": time.time(), "key": "", "phone": [], "phone_key": "", "ticket": ""}
 
 
 def addresses():
@@ -274,23 +274,28 @@ def phone_info():
     if not now["phone"]:
         return {"on": False}
     import qr
-    links = [{"via": via, "url": f"http://{ip}:{PORT + 1}/#k={now['phone_key']}"} for via, ip in addresses().items()]
+    open_at = [srv.server_address[0] for srv in now["phone"]]
+    links = [{"via": via, "url": f"http://{ip}:{PORT + 1}/#k={now['phone_key']}"} for via, ip in addresses().items() if ip in open_at]
     return {"on": True, "links": [{**l, "qr": qr.svg(l["url"])} for l in links]}
 
 
-def phone_on(key=None):
+def phone_on(key=None, only=None):
     """Off unless asked for. Every request from the phone's side needs the key that is in the QR code."""
-    if not now["phone"]:
+    if now["phone"]:
+        return
+    # Only on the addresses shown to the user. After a restart, only where it was open before: another network has to be opened again.
+    ips = [ip for ip in addresses().values() if only is None or ip in only]
+    now["phone"] = [serve(ip, PORT + 1, Phone) for ip in ips]
+    if ips:
         now["phone_key"] = key or secrets.token_urlsafe(18)
-        now["phone"] = serve("0.0.0.0", PORT + 1, Phone)
-        save_conf({**conf(), "phone_key": now["phone_key"]})
+        save_conf({**conf(), "phone_key": now["phone_key"], "phone_at": ips})
 
 
 def phone_off():
-    srv, now["phone"], now["phone_key"] = now["phone"], None, ""
-    save_conf({k: v for k, v in conf().items() if k != "phone_key"})
-    if srv:
-        threading.Thread(target=lambda: (srv.shutdown(), srv.server_close()), daemon=True).start()
+    doors, now["phone"], now["phone_key"] = now["phone"], [], ""
+    save_conf({k: v for k, v in conf().items() if k not in ("phone_key", "phone_at")})
+    for srv in doors:
+        threading.Thread(target=lambda s=srv: (s.shutdown(), s.server_close()), daemon=True).start()
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -320,9 +325,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not self.allowed():
             self.send(b"", "text/plain", 403)
         elif path == "/":
-            # The phone gets the page without a key: it has its own, from the QR code.
-            key = now["key"] if self.local else ""
-            self.send((HERE / "page.html").read_bytes().replace(b"%KEY%", key.encode()), "text/html; charset=utf-8")
+            # No key in the page. The window brings a ticket that works once, the phone has the key from the QR code.
+            self.send((HERE / "page.html").read_bytes().replace(b"%HERE%", b"1" if self.local else b""), "text/html; charset=utf-8")
         elif path == "/icon.png":
             self.send((HERE / "icon.png").read_bytes(), "image/png")
         elif path == "/who" and self.local:
@@ -331,6 +335,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send(b"", "text/plain", 404)
 
     def do_POST(self):
+        if self.path == "/enter" and self.local and self.allowed():
+            with lock:
+                ticket, now["ticket"] = now["ticket"], ""
+            good = ticket and hmac.compare_digest((self.headers.get("X-Ticket") or "").encode(), ticket.encode())
+            return self.send({"key": now["key"]} if good else {"denied": True}, code=200 if good else 403)
         key = now["key"] if self.local else now["phone_key"]
         given = self.headers.get("X-Key") or ""
         if not self.allowed() or not key or not hmac.compare_digest(given.encode(), key.encode()):
@@ -347,16 +356,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def answer(self, b):
         now["seen"] = time.time()
-        if self.path.startswith("/phone") or self.path == "/quit":
+        if self.path.startswith("/phone") or self.path in ("/quit", "/ticket"):
             if not self.local:          # only the computer itself opens or closes the door
                 return self.send({}, code=403)
             with lock:
+                if self.path == "/ticket":
+                    now["ticket"] = secrets.token_urlsafe(18)
+                    return self.send({"ticket": now["ticket"]})
                 if self.path == "/quit":
                     self.send({})
                     return stop()
                 try:
                     if self.path == "/phone/on":
                         phone_on()
+                        if not now["phone"]:
+                            return self.send({"on": False, "none": True})
                     elif self.path == "/phone/off":
                         phone_off()
                     return self.send(phone_info())
@@ -454,7 +468,7 @@ def run():
     serve("127.0.0.1", PORT, Handler)
     if c.get("phone_key"):
         try:
-            phone_on(c["phone_key"])
+            phone_on(c["phone_key"], c.get("phone_at", []))
         except OSError:
             pass
     while not done.wait(30):
@@ -482,7 +496,7 @@ def open_window():
             time.sleep(.2)
         else:
             sys.exit(f"cold-read: the server did not start. Is something else using port {PORT}?")
-    url = f"http://127.0.0.1:{PORT}/"
+    url = f"http://127.0.0.1:{PORT}/#t={(ask('/ticket', 'POST') or {}).get('ticket', '')}"
     if WIN:
         roots = [os.environ.get(k) for k in ("ProgramFiles(x86)", "ProgramFiles", "LocalAppData")]
         tries = [Path(r) / p for p in ("Microsoft/Edge/Application/msedge.exe", "Google/Chrome/Application/chrome.exe") for r in roots if r]
@@ -499,12 +513,39 @@ def open_window():
     webbrowser.open(url)
 
 
+def windows_link(link, target, args, folder, icon):
+    """Write a shortcut through the Unicode interface. The usual script object fails on names outside the system's own language."""
+    import ctypes
+    ole, ptr = ctypes.OleDLL("ole32"), ctypes.c_void_p
+
+    def guid(s):
+        g = (ctypes.c_byte * 16)()
+        ole.CLSIDFromString(ctypes.c_wchar_p(s), g)
+        return g
+
+    def call(obj, slot, *a):            # a COM method by its place in the table
+        table = ctypes.cast(obj, ctypes.POINTER(ctypes.POINTER(ptr))).contents
+        kinds = [ctypes.c_wchar_p if isinstance(x, str) else ctypes.c_int if isinstance(x, int) else ptr for x in a]
+        ctypes.WINFUNCTYPE(ctypes.HRESULT, ptr, *kinds)(table[slot])(obj, *(x if isinstance(x, (str, int)) else ctypes.cast(x, ptr) for x in a))
+
+    ole.CoInitialize(None)
+    shell, disk = ptr(), ptr()
+    ole.CoCreateInstance(guid("{00021401-0000-0000-C000-000000000046}"), None, 1, guid("{000214F9-0000-0000-C000-000000000046}"), ctypes.byref(shell))
+    call(shell, 9, folder)              # SetWorkingDirectory
+    call(shell, 11, args)               # SetArguments
+    call(shell, 17, icon, 0)            # SetIconLocation
+    call(shell, 20, target)             # SetPath
+    call(shell, 0, guid("{0000010B-0000-0000-C000-000000000046}"), ctypes.byref(disk))
+    call(disk, 6, link, 1)              # IPersistFile.Save
+
+
 def desktop():
     if WIN:
-        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; [Environment]::GetFolderPath('Desktop')"],
-                           capture_output=True, encoding="utf-8", creationflags=NOWIN)
-        return Path(r.stdout.strip()) if r.stdout.strip() else Path.home() / "Desktop"
-    if not MAC and shutil.which("xdg-user-dir"):
+        import ctypes
+        path = ctypes.create_unicode_buffer(1024)
+        if ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, path) == 0 and path.value:
+            return Path(path.value)     # also right when OneDrive has moved the desktop
+    elif not MAC and shutil.which("xdg-user-dir"):
         p = subprocess.run(["xdg-user-dir", "DESKTOP"], capture_output=True, text=True).stdout.strip()
         if p and Path(p) != Path.home():
             return Path(p)
@@ -516,10 +557,7 @@ def make_icon(app, folder):
     server, py = str(app / "server.py"), quiet_python()
     if WIN:
         link = folder / f"{APP}.lnk"
-        script = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:CR_LINK);$s.TargetPath=$env:CR_PY;"
-                  "$s.Arguments='-X utf8 \"'+$env:CR_APP+'\" --open';$s.WorkingDirectory=$env:CR_DIR;$s.IconLocation=$env:CR_ICON;$s.Save()")
-        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script], check=True, creationflags=NOWIN,
-                       env={**os.environ, "CR_LINK": str(link), "CR_PY": py, "CR_APP": server, "CR_DIR": str(app), "CR_ICON": str(app / "icon.ico")})
+        windows_link(str(link), py, f'-X utf8 "{server}" --open', str(app), str(app / "icon.ico"))
         return link
     import shlex
     if MAC:
@@ -581,6 +619,8 @@ if __name__ == "__main__":
         if stream:
             stream.reconfigure(encoding="utf-8")
     what = sys.argv[1] if len(sys.argv) > 1 else ""
+    os.chdir(Path.home())               # Windows looks for programs in the current folder first, and that may be any project
+    os.umask(0o077)                     # talks and keys are for this user only
     if what == "--install":
         install()
     elif what == "--remove":

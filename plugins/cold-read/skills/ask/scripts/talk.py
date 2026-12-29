@@ -81,6 +81,7 @@ def seat(path):
 def main():
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
+    os.umask(0o077)  # what is said here is for this user only
     ap = argparse.ArgumentParser()
     ap.add_argument("--session", required=True)
     ap.add_argument("--agents", nargs="+", default=[], help="agent ids of the seats")
