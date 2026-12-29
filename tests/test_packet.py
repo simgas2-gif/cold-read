@@ -57,8 +57,8 @@ class Hide(unittest.TestCase):
 
     def test_tool_input(self):
         self.assertNotIn(V, json.dumps(packet.hide_all({"password": V, "a": [{"apiKey": V}]})))
-        self.assertEqual(packet.hide_all({"pwd": "ab1", "secret": 1234, "tokens": ["x"], "path": "a.py"}),
-                         {"pwd": "[hidden]", "secret": "[hidden]", "tokens": "[hidden]", "path": "a.py"})
+        self.assertEqual(packet.hide_all({"pwd": "ab1", "secret": 1234, "tokens": ["x"], "credentials": {"user": "u", "value": "v"}, "path": "a.py"}),
+                         {"pwd": "[hidden]", "secret": "[hidden]", "tokens": "[hidden]", "credentials": "[hidden]", "path": "a.py"})
 
 
 class Run(unittest.TestCase):

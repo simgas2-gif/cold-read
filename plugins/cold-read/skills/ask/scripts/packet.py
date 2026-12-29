@@ -54,7 +54,7 @@ def hide(text):
 
 def hide_all(value):
     if isinstance(value, dict):
-        return {k: "[hidden]" if re.search(WORDS, str(k), re.I) and not isinstance(v, dict) else hide_all(v) for k, v in value.items()}
+        return {k: "[hidden]" if re.search(WORDS, str(k), re.I) else hide_all(v) for k, v in value.items()}
     if isinstance(value, list):
         return [hide_all(v) for v in value]
     return hide(value) if isinstance(value, str) else value
