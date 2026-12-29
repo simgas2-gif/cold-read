@@ -29,12 +29,18 @@ If you name nobody, a menu offers these two first, with your current model on th
 
 ## How they reach a goal
 
-In our own use, Fable 5.2 considers more possibilities, while Opus 5.6 solves a given problem a little better but can frame it too narrowly. So the jobs differ:
+In our own use, Fable 5.2 considers more possibilities, while Opus 5.6 solves a given problem a little better but can frame it too narrowly. Nobody tells them to be that way, and the plugin does not either. **No roles, no sides, no personas.** Each one gets the goal, the question, the facts, and later the other's exact words. Anything more would be one more bias.
 
-1. **Apart.** Fable lists clearly different possibilities. Opus takes the likeliest one down to evidence. Neither sees the other's answer.
-2. **Together.** Fable says what the deep look missed. Opus tests the other possibilities and drops them or changes its answer. Their words are passed on as written.
-3. **Check.** When a cheap check can settle something, it is run and both get the result.
+1. **Apart.** Everyone answers without seeing the others.
+2. **Together.** They read each other's words as written and go on from there.
+3. **Check.** When a cheap check can settle something, it is run and everyone gets the result.
 4. They stop when the goal is reached or a round adds nothing new, after four rounds at most. You get the answer, what each one added, who changed their mind, and what is still open.
+
+**Read the whole thing.** The full conversation is saved to a file. A script copies it from each voice's own log, so nobody retells it, and the file also shows every message each voice was sent.
+
+**Watch it live.** Say "live" or pick it in the menu, and each answer appears in your Claude Code window, word for word, as soon as it is given.
+
+**Step in.** Type while they talk and your words go to all of them as they are. You can also pick it up again after they finish.
 
 You can also ask for a plain debate, or just let them talk for fun.
 
@@ -50,7 +56,7 @@ You can also ask for a plain debate, or just let them talk for fun.
 
 `ask` is the quick one: a single blank Claude, on a different model from yours unless you name one. `duo` is the conversation. Start it when you take a break and read the answer when you come back.
 
-We measured only `ask` on bugs. The results are [below](#does-it-work). Whether two models together beat one is our experience, not a measurement.
+We measured only `ask` on bugs. The results are [below](#does-it-work). Whether two models together beat one is our experience, not a measurement. The one hard bug we gave to `duo`, Opus with a setup and blank Fable, was not solved: after two rounds they said they could not settle it and named the checks that would.
 
 ## Why
 
@@ -65,7 +71,7 @@ When you ask a stuck session to brief a helper, you depend on its summary. It ca
 
 A question that stands on its own, such as a study question or a debate, is sent alone. Nothing from your project goes with it.
 
-A blank Claude is a subagent with `omitClaudeMd: true`, so your `CLAUDE.md` is not loaded for it. It starts by reporting what reached it besides the question. If project instructions leaked in, the run stops.
+A blank Claude is a subagent with `omitClaudeMd: true`, so your `CLAUDE.md` is not loaded for it. In `ask` it starts by reporting what reached it besides the question. If project instructions leaked in, the run stops.
 
 For a bug, you get back where the two disagree, the cheapest check that would settle it, and any project fact that rules the new answer out.
 
@@ -104,6 +110,7 @@ So the useful part is probably the fresh start and the facts copied without a re
 ## Limits
 
 - All of them are Claudes. When they agree, that is weak evidence, above all on the same model.
+- The saved conversations stay in the plugin's data folder until you delete them. They can contain what your setup says about you.
 - `duo` uses several times the tokens of one answer, and Fable costs more than Opus. If your plan has no access to a model, the plugin says so and uses the one you have.
 - Your own words are passed on as they are. If you named a cause in the chat, the second Claude sees it. It is told to treat that as a claim to check.
 - Comments in the changed code can carry the old theory too.
@@ -117,7 +124,7 @@ So the useful part is probably the fresh start and the facts copied without a re
 
 These come from our own use, not from a benchmark.
 
-- Do not give a Claude a personality. Give it facts, a question and at most a job.
+- Do not give a Claude a personality, a role or a side. Give it facts and a question.
 - Ask for the one check that would prove it wrong, not for a list of ideas.
 - For a bug, ask once. For a design decision, allow one more round, and bring each constraint with its source.
 - When the two still disagree, run the cheapest experiment. Do not blend the answers.

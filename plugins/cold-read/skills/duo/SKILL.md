@@ -3,10 +3,30 @@ name: duo
 description: Put two to four Claudes on one goal. Choose the model for each (Opus, Fable, Sonnet, Haiku) and whether it has your setup or is blank, and let them fill each other's gaps.
 argument-hint: "[opus mine vs fable blank] [goal or question]"
 disable-model-invocation: true
+hooks:
+  UserPromptSubmit:
+    - hooks:
+        - type: command
+          command: 'python3 "${CLAUDE_PLUGIN_ROOT}/skills/ask/scripts/live.py" || python "${CLAUDE_PLUGIN_ROOT}/skills/ask/scripts/live.py"'
+          timeout: 15
+  PostToolUse:
+    - matcher: 'Bash|SendMessage'
+      hooks:
+        - type: command
+          command: 'python3 "${CLAUDE_PLUGIN_ROOT}/skills/ask/scripts/live.py" || python "${CLAUDE_PLUGIN_ROOT}/skills/ask/scripts/live.py"'
+          timeout: 15
+  Stop:
+    - hooks:
+        - type: command
+          command: 'python3 "${CLAUDE_PLUGIN_ROOT}/skills/ask/scripts/live.py" || python "${CLAUDE_PLUGIN_ROOT}/skills/ask/scripts/live.py"'
+          timeout: 15
 allowed-tools:
   - 'Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/ask/scripts/packet.py" *)'
   - 'Bash(python "${CLAUDE_PLUGIN_ROOT}/skills/ask/scripts/packet.py" *)'
   - 'Bash(py -3 "${CLAUDE_PLUGIN_ROOT}/skills/ask/scripts/packet.py" *)'
+  - 'Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/ask/scripts/talk.py" *)'
+  - 'Bash(python "${CLAUDE_PLUGIN_ROOT}/skills/ask/scripts/talk.py" *)'
+  - 'Bash(py -3 "${CLAUDE_PLUGIN_ROOT}/skills/ask/scripts/talk.py" *)'
 ---
 
 The user wants several Claudes to work on one goal together. You run the conversation. You are not one of the voices, so keep your own view out of it until the end.
@@ -18,7 +38,7 @@ What the user typed: $ARGUMENTS
 A seat is a **model** and a **setup**.
 
 - Model: `opus`, `fable`, `sonnet` or `haiku`.
-- Setup: **mine** is the agent `cold-read:insider`, which loads the user's CLAUDE.md. **blank** is the agent `cold-read:blank`, which does not.
+- Setup: **mine** is the agent `cold-read:insider`, which loads the user's CLAUDE.md. **blank** is the agent `cold-read:outsider`, which does not. Their instructions are otherwise the same.
 
 Read the seats from what the user typed, in any language and any order. "harness", "with my setup" and "하네스" mean mine. "bare", "naked", "raw" and "맨몸" mean blank. "all four" means Opus and Fable, each with both setups. The same seat may appear twice. Two to four seats are allowed.
 
@@ -32,7 +52,11 @@ If the user did not name the seats, ask with AskUserQuestion, in the user's lang
 1. Who talks: the crossed pairing that puts this session's own model on the `mine` side (first, recommended), the other crossed pairing, or both pairings at once (four seats). Say that any other mix, with Sonnet or Haiku too, can be typed under "Other".
 2. How they talk: reach the goal together (recommended), debate, just for fun.
 
-If you cannot ask, take the recommended choice for both and say that you chose it. On a session that runs neither Opus nor Fable, use Opus mine vs Fable blank.
+3. What to show: only the result (recommended), or every answer in this window as it comes.
+
+Skip a question that the user already answered. "live", "show me", "watch" and "실시간" mean that every answer is shown.
+
+If you cannot ask, take the recommended choice for all and say that you chose it. On a session that runs neither Opus nor Fable, use Opus mine vs Fable blank.
 
 Pass the model to the Agent tool with its `model` parameter. If a model is not available on this account, say so and use the session's own model for that seat. Never swap a model silently.
 
@@ -50,27 +74,37 @@ If `python3` is missing, try `python`, then `py -3`. If the question stands on i
 
 ## 3. First round: apart
 
-Start every seat at the same time, so that nobody sees another's answer. Give each one the goal, the question in the user's own words and language (copy it, do not translate or rephrase it), the packet path if there is one, and its job for this round. Tell it nothing about what you think.
+If the user wants to watch, turn the live view on first:
 
-When they work toward a goal, the jobs differ:
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/ask/scripts/talk.py" --session ${CLAUDE_SESSION_ID} --live on
+```
 
-- **Wide**: "List the clearly different possibilities, including the one where the question itself is framed wrong. For each, say what we would see if it were true. Do not settle on one yet."
-- **Deep**: "Take the possibility you find most likely and follow it all the way to evidence. Say exactly where it holds and where it could break."
+A hook then puts each answer in the window word for word, so do not repeat or sum up the answers yourself between rounds. Run it again with `--live off` when the conversation is over.
 
-Give Wide to Fable and Deep to Opus. With other pairings, give Wide to the first seat and Deep to the second. With four seats, use two of each and give each job to one seat with the setup and one without, where the seats allow it. If the user assigned the jobs, follow the user.
+Start every seat at the same time, so that nobody sees another's answer. Give each one the same message: the goal, the question in the user's own words and language (copy it, do not translate or rephrase it), and the packet path if there is one. Nothing else.
 
-In a debate, give each seat a side if the user named sides, and otherwise let each pick its own. For fun, let them talk without jobs. If they all land on the same side in either one, ask one seat to take the other side and play it for real, so that there is something to talk about.
+Do not give them a role, a side, a character, an attitude, a length or a hint about what you expect. The models and setups already differ, and anything you add is your bias in their mouths. That holds for debates and for fun too. If they all agree, then they agree. The one exception is a role or side that the user asked for: pass it on in the user's words.
 
 ## 4. Next rounds: together
 
-Continue the same agents with SendMessage. Pass on what the others said word for word, not in your own summary. If that tool is missing, start the seat again with the whole conversation so far.
-
-- To Wide: "Here is what the deep look found. What does it miss by looking only there? Which of your possibilities are still alive, and what new one does this open?"
-- To Deep: "Here are the other possibilities. Test each against the evidence. Drop it, or change your answer if it is better."
+Continue the same agents with SendMessage. Pass on what the others said word for word, labelled only with the seat, and nothing of your own: no summary, no question that steers. If that tool is missing, start the seat again with the whole conversation so far.
 
 Between rounds, when they name a check that only reads or reproduces, run it yourself and give the result to every seat. A result settles more than another round of argument. Ask the user before any check that changes something.
 
-After each round, show the user one short line per seat: who said what new, and who changed their mind.
+After each round, copy the conversation to a file. The script takes it from each seat's own log, so do not write or edit that file yourself:
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/ask/scripts/talk.py" --session ${CLAUDE_SESSION_ID} --out "${CLAUDE_PLUGIN_DATA}/talks" --agents AGENT_ID AGENT_ID
+```
+
+It prints where the file is. Give the user that path after the first round. Without the live view, show one short line per seat after each round: who said what new, and who changed their mind. If the script fails, say so and go on.
+
+### When the user speaks up
+
+The user may say something while the voices are talking. Send it to every seat right away, word for word, labelled only as the user. Do not answer in their place, soften it or explain it. If it gives a fact, it counts as one. If it is clearly for you, such as "stop" or a question about how this works, handle it yourself.
+
+If the user says something about the topic after the conversation has ended, continue with the same seats in the same way.
 
 Stop when one of these is true, and after four rounds at most:
 
@@ -83,12 +117,12 @@ Stop when one of these is true, and after four rounds at most:
 In the user's language:
 
 - **The answer**, or the best next step if the goal was not reached. Say plainly which of the two it is.
-- **What each seat added**: what the wide look caught that the deep one missed, and the reverse. If one seat added nothing, say so.
+- **What each seat added**: what it caught that the others missed. If one seat added nothing, say so.
 - **Who changed their mind**, and on what.
 - **What is still open**, with the cheapest check for it. Do not smooth over a disagreement.
-- The seats and models you really used, and the number of rounds.
+- The seats and models you really used, the number of rounds, and the path of the full conversation.
 
-Only now add your own view, in one or two sentences marked as yours. For fun, skip the report and keep the best lines.
+Only now add your own view, in one or two sentences marked as yours. For fun, skip the report, keep the best lines and give the path.
 
 If you built a packet, delete it:
 

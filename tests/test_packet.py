@@ -96,6 +96,45 @@ class Run(unittest.TestCase):
         self.assertEqual(self.run_it("--clean").returncode, 0)
         self.assertFalse((self.repo / ".cold-read").exists())
 
+    def test_talk_is_copied_word_for_word(self):
+        logs = self.conf / f"projects/x/{SID}/subagents"
+        logs.mkdir(parents=True)
+        back = lambda text: row("assistant", [{"type": "tool_use", "id": "h", "name": "SubagentHandback", "input": {"message": text}}])
+        plain = json.loads(row("assistant", [{"type": "text", "text": "FABLE_ONE"}], timestamp="2026-01-01T00:00:02Z"))
+        plain["message"]["model"] = "claude-fable-5-2"
+        (logs / "agent-aaaa1.jsonl").write_text("\n".join([row("user", "QUESTION"), json.dumps({"type": "attachment", "attachment": {"type": "queued_command", "prompt": "USER_SAYS"}}), json.dumps(plain)]), encoding="utf-8")
+        (logs / "agent-aaaa1.meta.json").write_text('{"agentType": "cold-read:outsider"}')
+        (logs / "agent-bbbb2.jsonl").write_text("\n".join([row("user", "QUESTION"), back("OPUS_ONE"), row("user", "The coordinator sent a message while you were working:\nUSER_SAYS\n\nAddress this before completing your current task.", isMeta=True, origin={"kind": "coordinator"}), row("user", "HIDDEN_NOTE", isMeta=True), row("user", "FABLE_ONE"), back(f"OPUS_TWO token={V}")]), encoding="utf-8")
+        out = self.repo.parent / "talks"
+        run = lambda *ids: subprocess.run([sys.executable, str(SCRIPT.parent / "talk.py"), "--session", SID, "--out", str(out), "--agents", *ids],
+                                          cwd=self.repo, capture_output=True, text=True, encoding="utf-8", env={**os.environ, "CLAUDE_CONFIG_DIR": str(self.conf)})
+        for _ in range(2):
+            self.assertEqual(run("aaaa1", "bbbb2").returncode, 0)
+        text = (out / "talk-aaaa1.md").read_text(encoding="utf-8")
+        said, given = text.split("# What each voice was given")
+        for word in ("OPUS_ONE", "OPUS_TWO", "FABLE_ONE", "Fable (blank)"):
+            self.assertEqual(said.count(word), 1 if word[-1] != ")" else 2, word)
+        self.assertEqual((given.count("QUESTION"), said.count("USER_SAYS"), given.count("USER_SAYS")), (2, 1, 2))
+        self.assertNotIn("HIDDEN_NOTE", text)
+        self.assertNotIn(V, text)
+        # The live view shows each answer once, in the main window only, and only after it was turned on.
+        env = {**os.environ, "CLAUDE_CONFIG_DIR": str(self.conf)}
+        tool = lambda name, *args, **event: subprocess.run([sys.executable, str(SCRIPT.parent / name), *args], input=json.dumps(event), env=env, capture_output=True, text=True, encoding="utf-8").stdout
+        self.assertEqual(tool("live.py", session_id=SID), "")
+        tool("talk.py", "--session", SID, "--live", "on")
+        switch = self.conf / "plugins/data/cold-read-live" / SID
+        self.assertIn("since", switch.read_text())
+        switch.write_text("{}")
+        self.assertEqual(tool("live.py", session_id=SID, agent_id="x"), "")
+        seen = json.loads(tool("live.py", session_id=SID))["systemMessage"]
+        self.assertTrue(all(w in seen for w in ("Fable (blank)", "FABLE_ONE")))
+        self.assertNotIn(V, seen)
+        self.assertEqual(tool("live.py", session_id=SID), "")
+        tool("talk.py", "--session", SID, "--live", "off")
+        self.assertFalse(switch.exists())
+        self.assertNotEqual(run("../aaaa1").returncode, 0)
+        self.assertNotEqual(run("cccc3").returncode, 0)
+
     def test_refuses_link(self):
         target = self.repo.parent / "elsewhere"
         target.mkdir()
