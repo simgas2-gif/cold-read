@@ -95,7 +95,7 @@ Between rounds, when they name a check that only reads or reproduces, run it you
 After each round, copy the conversation to a file. The script takes it from each seat's own log, so do not write or edit that file yourself:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/ask/scripts/talk.py" --session ${CLAUDE_SESSION_ID} --out "${CLAUDE_PLUGIN_DATA}/talks" --agents AGENT_ID AGENT_ID
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/ask/scripts/talk.py" --session ${CLAUDE_SESSION_ID} --agents AGENT_ID AGENT_ID
 ```
 
 It prints where the file is. Give the user that path after the first round. Without the live view, show one short line per seat after each round: who said what new, and who changed their mind. If the script fails, say so and go on.

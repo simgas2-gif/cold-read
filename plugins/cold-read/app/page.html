@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#10201f"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Cold Read"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="icon.png">
+<title>Cold Read</title><link rel="icon" href="icon.png">
+<style>
+:root{--bg:#10201f;--panel:#172b2a;--line:#2a4442;--ink:#eef3ee;--dim:#93aaa5;--can:#cfd8d6;--canink:#14211f;--cla:#5fc2b5;--claink:#062420;--boss:#f3d66b}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-text-size-adjust:100%;background:var(--bg);color:var(--ink);font:400 19px/1.65 "Apple SD Gothic Neo","Malgun Gothic",system-ui,"Segoe UI",Roboto,"Noto Sans KR",sans-serif;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:anywhere;color-scheme:dark}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:9px 18px;font-size:17px;white-space:nowrap}
+button:hover{border-color:var(--dim)}
+:focus-visible{outline:3px solid var(--boss);outline-offset:2px}
+.go{background:var(--cla);border-color:var(--cla);color:var(--claink);font-weight:700}
+.go:hover{background:#7ad0c4}
+svg{display:block;width:100%;height:100%}
+
+#home{margin:auto;width:min(720px,100%);padding:28px}
+.pair{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.pair div{width:74px;height:74px}.top{display:flex;justify-content:space-between;align-items:flex-start}
+h1{font-size:34px;line-height:1.3;margin:0 0 20px;font-weight:800;letter-spacing:-.02em}
+#topic{display:block;width:100%;min-height:118px;resize:none;background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:16px 18px;font-size:21px;line-height:1.5}
+#topic:focus{outline:none;border-color:var(--cla)}
+#topic::placeholder,#say::placeholder{color:var(--dim)}
+.ideas{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 24px}
+.ideas button{font-size:16px;padding:7px 14px;border-radius:99px;white-space:normal;text-align:left}
+.modes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:0 0 20px}
+.modes label{cursor:pointer;display:block;position:relative}.modes input{position:absolute;opacity:0}
+.modes span{display:block;height:100%;border:2px solid var(--line);border-radius:14px;padding:11px 15px;font-size:15px;line-height:1.45;color:var(--dim)}
+.modes i{font-style:normal}.modes b{display:block;font-size:18px;color:var(--ink)}
+.modes input:checked+span{border-color:var(--cla);background:var(--panel)}.modes input:focus-visible+span{outline:3px solid var(--boss);outline-offset:2px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.row label{font-size:16px;color:var(--dim);display:flex;gap:8px;align-items:center}
+select{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:16px;color:var(--ink)}
+.row .go{font-size:20px;padding:12px 30px}
+#own{gap:12px 24px;margin:-6px 0 20px}
+dialog{border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--ink);width:min(520px,calc(100% - 28px));padding:24px;font-size:17px;line-height:1.55}
+dialog::backdrop{background:#000a}dialog h2{margin:0 0 10px;font-size:23px}dialog p{margin:0 0 14px}
+#qr{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin:6px 0 16px}#qr svg{border-radius:12px;height:auto;max-width:250px;margin:0 auto}#qr b{display:block;text-align:center;margin-top:8px;font-size:16px}
+.note{color:var(--dim);font-size:15px}
+
+#room{flex:1;min-height:0;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:12px 20px;border-bottom:1px solid var(--line)}
+#title{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#log{flex:1;overflow-y:auto;padding:26px 20px 34px}
+.in{width:min(860px,100%);margin:0 auto}
+.m{display:grid;grid-template-columns:50px minmax(0,1fr);gap:12px;margin:0 90px 22px 0}
+.m .face{width:50px;height:50px}
+.m .who{font-size:15px;color:var(--dim);margin:0 0 4px 4px}
+.m .b{background:var(--can);color:var(--canink);border-radius:4px 20px 20px 20px;padding:13px 19px;width:fit-content;max-width:100%;white-space:pre-wrap;min-height:58px}
+.m.b2{grid-template-columns:minmax(0,1fr) 50px;margin:0 0 22px 90px}
+.m.b2 .face{order:2}
+.m.b2 .who{text-align:right;margin:0 4px 4px 0}
+.m.b2 .b{background:var(--cla);color:var(--claink);border-radius:20px 4px 20px 20px;margin-left:auto}
+.t{overflow-x:auto;white-space:normal;margin:4px 0}.t table{border-collapse:collapse;font-size:.86em;line-height:1.45}.t th,.t td{border:1px solid #0004;padding:6px 9px;text-align:left;vertical-align:top;min-width:68px}
+.b a{color:inherit;text-underline-offset:3px}
+.boss{margin:4px auto 24px;width:fit-content;max-width:80%;border:2px solid var(--boss);color:var(--boss);border-radius:16px;padding:9px 18px;text-align:center;white-space:pre-wrap}
+.sys{text-align:center;color:var(--dim);font-size:16px;margin:0 0 22px}
+.sys button{margin-top:10px;color:var(--ink)}
+.dots i{display:inline-block;width:9px;height:9px;margin:0 3px;border-radius:50%;background:currentColor;opacity:.3;animation:d 1.1s infinite}
+.dots i:nth-child(2){animation-delay:.18s}.dots i:nth-child(3){animation-delay:.36s}
+@keyframes d{30%{opacity:.9}60%{opacity:.3}}
+@media(prefers-reduced-motion:reduce){.dots i{animation:none;opacity:.6}}
+footer{border-top:1px solid var(--line);padding:14px 20px}
+footer form{display:flex;gap:10px;width:min(860px,100%);margin:0 auto}
+#say{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 16px}
+@media(max-width:640px){
+.modes{grid-template-columns:1fr}
+body{font-size:18px;line-height:1.6}
+#home{padding:22px 18px}h1{font-size:28px}.pair{margin-bottom:12px}#topic{min-height:96px;font-size:19px}
+.row .go,.row #free{flex:1 1 100%;font-size:19px;padding:14px}
+header{flex-wrap:wrap;gap:8px;padding:10px 14px}#title{flex:1 1 100%;font-size:17px}header select{flex:1}header button{padding:8px 14px;font-size:16px}
+#log{padding:18px 12px 24px}
+.m,.m.b2{display:block;position:relative;margin:0 0 20px}
+.m .face,.m.b2 .face{position:absolute;top:0;width:32px;height:32px}.m.b2 .face{right:0}
+.m .who{margin:0 0 6px 40px;line-height:32px}.m.b2 .who{margin:0 40px 6px 0}
+.m .b{margin-right:22px;padding:12px 16px}.m.b2 .b{margin-left:auto;margin-right:0;max-width:calc(100% - 22px)}
+.boss{max-width:92%}footer{padding:10px 12px}footer form{gap:8px}footer .go{padding:9px 14px}}
+</style></head><body>
+
+<svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
+<symbol id="ca" viewBox="0 0 60 60"><path d="M12 14v32c0 5 8 9 18 9s18-4 18-9V14z" fill="#c9483b"/><path d="M12 18c0 5 8 8 18 8s18-3 18-8v3.500c0 5-8 8-18 8s-18-3-18-8z" fill="#e4ebe9"/><ellipse cx="30" cy="14" rx="18" ry="7.500" fill="#eef3ee"/><ellipse cx="30" cy="14" rx="13" ry="4.800" fill="#8ea09c"/><circle cx="23" cy="38" r="3" fill="#fff"/><circle cx="37" cy="38" r="3" fill="#fff"/><path d="M25 44c3 4 7 4 10 0" fill="none" stroke="#fff" stroke-width="2.500" stroke-linecap="round"/></symbol>
+<symbol id="cb" viewBox="0 0 60 60"><path d="M12 14v32c0 5 8 9 18 9s18-4 18-9V14z" fill="#2f8f86"/><path d="M12 18c0 5 8 8 18 8s18-3 18-8v3.500c0 5-8 8-18 8s-18-3-18-8z" fill="#e4ebe9"/><ellipse cx="30" cy="14" rx="18" ry="7.500" fill="#eef3ee"/><ellipse cx="30" cy="14" rx="13" ry="4.800" fill="#8ea09c"/><circle cx="23" cy="38" r="3" fill="#fff"/><circle cx="37" cy="38" r="3" fill="#fff"/><path d="M25 44c3 4 7 4 10 0" fill="none" stroke="#fff" stroke-width="2.500" stroke-linecap="round"/></symbol>
+</defs></svg>
+
+<main id="home">
+  <div class="top"><div class="pair"><div><svg><use href="#ca"/></svg></div><div><svg><use href="#cb"/></svg></div></div><button id="phone" hidden data-t="phone"></button></div>
+  <h1 data-t="ask"></h1>
+  <textarea id="topic" data-l="topic" data-p="topicHint"></textarea>
+  <div class="ideas" id="ideas"></div>
+  <div class="modes" role="radiogroup" data-l="who">
+    <label><input type="radio" name="mode" value="of" checked><span><b data-t="of"></b><i data-t="ofNote"></i></span></label>
+    <label><input type="radio" name="mode" value="fo"><span><b data-t="fo"></b><i data-t="foNote"></i></span></label>
+    <label><input type="radio" name="mode" value="own"><span><b data-t="own"></b><i data-t="ownNote"></i></span></label>
+  </div>
+  <div class="row" id="own" hidden><label><span data-t="left"></span> <select id="ma"></select></label><label><span data-t="right"></span> <select id="mb"></select></label></div>
+  <div class="row"><button class="go" id="start" data-t="start"></button><button id="free" data-t="free"></button></div>
+</main>
+
+<main id="locked" hidden style="margin:auto;padding:28px;text-align:center"><h1 data-t="locked"></h1><p data-t="lockedHow"></p></main>
+
+<dialog id="door"><h2 data-t="phone"></h2><div id="doorIn"></div><div class="row"><button class="go" id="doorGo"></button><button id="doorShut" data-t="close"></button></div></dialog>
+
+<section id="room" hidden>
+  <header><div id="title"></div>
+    <select id="speed" data-l="speed"><option value="9" data-t="slow"></option><option value="17" selected data-t="normal"></option><option value="38" data-t="fast"></option><option value="0" data-t="asIs"></option></select>
+    <button id="pause" data-t="pause"></button><button id="end" data-t="fresh"></button></header>
+  <div id="log"><div class="in" id="in"></div></div>
+  <div class="sys" id="net" hidden style="margin:0 0 10px" data-t="lost"></div><footer><form id="f"><input id="say" autocomplete="off" data-l="stepIn" enterkeyhint="send" data-p="stepIn"><button class="go" data-t="say"></button></form></footer>
+</section>
+
+<script>
+const T={en:{ask:'What should they talk about?',topic:'Topic',topicHint:'Write a topic, a question or a problem',who:'Who talks',of:'Opus with your setup, blank Fable',ofNote:'Opus knows your CLAUDE.md. Fable knows nothing about you.',fo:'Fable with your setup, blank Opus',foNote:'Fable knows your CLAUDE.md. Opus knows nothing about you.',own:'Choose yourself',ownNote:'Any model, with your setup or blank.',left:'Left',right:'Right',start:'Start talking',free:'No topic, just let them talk',mine:'your setup',blank:'blank',speed:'Text speed',slow:'Slow',normal:'Normal speed',fast:'Fast',asIs:'As it comes',pause:'Pause',resume:'Resume',fresh:'New topic',lost:'Lost the computer. Trying again',stepIn:'Step in',say:'Say it',sent:'Passed on. The next one answers it',looking:' · looking it up',over:'Both have said all they had to say',more:'Let them go on',gone:'This talk has ended.',limit:'Your Claude plan has hit its limit.',broke:'The talk broke off.',again:'Go on',untitled:'A talk without a topic',phone:'Watch on your phone',close:'Close',open:'Open it for my phone',shut:'Stop and disconnect phones',doorOff:'Your phone can show this page while this computer is on. A code to scan appears here.',doorNote:'Anyone with this code can read the talk and start new ones on your plan, so do not share it. Use it only on a network you trust. If your system asks, allow Python on private networks only.',wifi:'Same Wi-Fi',tailscale:'Anywhere, with Tailscale',noNet:'This computer is not on a network.',failed:'It could not be opened: ',locked:'Scan the code again',lockedHow:'Press “Watch on your phone” in the window on your computer and scan the code.'},
+ko:{ask:'둘이 무슨 얘기를 할까요?',topic:'주제',topicHint:'주제나 질문, 풀 문제를 적어 주세요',who:'누구끼리',of:'하네스 오푸스 대 맨몸 페이블',ofNote:'오푸스는 내 지침을 알고, 페이블은 나를 모릅니다',fo:'하네스 페이블 대 맨몸 오푸스',foNote:'페이블은 내 지침을 알고, 오푸스는 나를 모릅니다',own:'직접 고르기',ownNote:'모델과 하네스를 마음대로',left:'왼쪽',right:'오른쪽',start:'얘기 시작',free:'주제 없이 그냥 놔두기',mine:'하네스',blank:'맨몸',speed:'글자 나오는 속도',slow:'천천히',normal:'보통 속도',fast:'빠르게',asIs:'나오는 그대로',pause:'잠깐 멈춤',resume:'이어서',fresh:'새 주제',lost:'컴퓨터와 연결이 끊겨 다시 붙는 중입니다',stepIn:'끼어들기',say:'말하기',sent:'전했습니다. 다음 사람이 받습니다',looking:' · 인터넷을 찾아보는 중',over:'둘이 할 말을 다 했습니다',more:'더 얘기시키기',gone:'대화가 끝나 있습니다.',limit:'클로드 한도에 걸렸습니다.',broke:'말이 끊겼습니다.',again:'이어서 얘기하기',untitled:'주제 없이 놔둔 대화',phone:'폰에서 보기',close:'닫기',open:'폰에서 볼 수 있게 열기',shut:'끄고 폰 연결 끊기',doorOff:'이 컴퓨터가 켜져 있는 동안 폰에서도 이 화면을 볼 수 있습니다. 열면 여기에 찍을 QR 코드가 나옵니다.',doorNote:'이 코드를 가진 사람은 대화를 읽고 내 요금제로 새 대화도 시작할 수 있으니 남에게 보내지 마세요. 믿는 와이파이에서만 쓰세요. 컴퓨터가 물으면 파이썬을 개인 네트워크에서만 허용하세요.',wifi:'같은 와이파이',tailscale:'어디서나 (테일스케일)',noNet:'이 컴퓨터가 네트워크에 연결돼 있지 않습니다.',failed:'열지 못했습니다: ',locked:'QR 코드를 다시 찍어 주세요',lockedHow:'컴퓨터 창에서 「폰에서 보기」를 누르고 QR 코드를 찍으면 됩니다.'}};
+const L=/^ko/i.test(navigator.language)?'ko':'en',t_=T[L],IDEAS={en:['Is a hot dog a sandwich?','Why do people move only at the last minute?','What is worth learning when AI can do it all?'],ko:['탕수육은 부먹이냐 찍먹이냐','사람은 왜 닥쳐야 움직일까','AI가 다 하면 무엇을 배워야 할까']}[L];
+document.documentElement.lang=L;
+document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t_[e.dataset.t]);document.querySelectorAll('[data-l]').forEach(e=>e.setAttribute('aria-label',t_[e.dataset.l]));document.querySelectorAll('[data-p]').forEach(e=>e.placeholder=t_[e.dataset.p]);
+const $=i=>document.getElementById(i), touch=matchMedia('(pointer:coarse)').matches;
+// The computer's own window gets its key with the page. A phone has it in the address, behind the #, which is never sent.
+const LOCAL='%KEY%',KEY=LOCAL||(location.hash.match(/k=([\w-]+)/)||[])[1]||'';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function post(u,b){const r=await fetch(u.slice(1),{method:'POST',headers:{'X-Key':KEY},body:JSON.stringify(b||{})}),j=await r.json();if(j&&j.denied){if(LOCAL)location.reload();else{$('home').hidden=$('room').hidden=true;$('locked').hidden=false}await sleep(1e9)}return j}
+// A sleeping phone drops its requests, so ask again until the computer answers.
+async function sure(u,b,id){for(let k=0;id==run;k++){try{const j=await post(u,b);$('net').hidden=true;return j}catch(e){if(k>2)$('net').hidden=false;await sleep(Math.min(3000,300*(k+1)))}}}
+IDEAS.forEach(t=>{
+  const b=document.createElement('button');b.textContent=t;b.onclick=()=>{$('topic').value=t;touch||$('topic').focus()};$('ideas').append(b)});
+const NAME=s=>s.model[0].toUpperCase()+s.model.slice(1)+' · '+t_[s.setup];
+for(const s of [$('ma'),$('mb')])for(const setup of ['mine','blank'])for(const model of ['opus','fable','sonnet','haiku'])s.add(new Option(NAME({model,setup}),model+' '+setup));
+$('mb').value='fable blank';
+try{$('speed').value=localStorage.speed||'17'}catch(e){}
+$('speed').onchange=()=>{try{localStorage.speed=$('speed').value}catch(e){}};
+
+const mode=()=>document.querySelector('[name=mode]:checked').value;
+const modeSet=()=>{$('own').hidden=mode()!='own';try{localStorage.mode=mode()}catch(e){}};
+const seats=()=>({of:['opus mine','fable blank'],fo:['fable mine','opus blank'],own:[$('ma').value,$('mb').value]})[mode()].map(x=>({model:x.split(' ')[0],setup:x.split(' ')[1]}));
+try{const m=document.querySelector(`[name=mode][value="${localStorage.mode}"]`);if(m)m.checked=true}catch(e){}
+document.querySelectorAll('[name=mode]').forEach(r=>r.onchange=modeSet);modeSet();
+// Bold, headings, lists and tables become readable; everything else stays plain text.
+const table=k=>{const r=k.trim().split('\n').map(l=>l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim())),h=r[1]&&r[1].every(c=>/^:?-+:?$/.test(c));
+  return '<div class="t"><table>'+r.filter((x,i)=>!(h&&i==1)).map((x,i)=>'<tr>'+x.map(c=>h&&!i?`<th>${c}</th>`:`<td>${c}</td>`).join('')+'</tr>').join('')+'</table></div>'};
+const md=t=>t.replace(/\s*\[(E(ND?)?)?\]?[.\s]*$/,'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])).replace(/^&gt; ?/gm,'').replace(/^#{1,6} +(.*)$/gm,'<b>$1</b>').replace(/^(\s*)[-*] +/gm,'$1• ').replace(/^ *(-{3,}|\*{3,}) *$/gm,'').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/\*\*/g,'').replace(/(^|[^*\w])\*([^*\n]+)\*(?!\*)/g,'$1$2').replace(/`([^`\n]+)`/g,'$1').replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)"']+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>').replace(/(?:^ *\|.*(?:\n|$))+/gm,table).replace(/\n{3,}/g,'\n\n');
+let run=0,paused=false,names={},tid=null,lockd=null;
+// Keep the phone screen on while someone is watching.
+async function awake(){try{if(tid&&!paused&&!document.hidden){if(!lockd||lockd.released)lockd=await navigator.wakeLock.request('screen')}else if(lockd){await lockd.release();lockd=null}}catch(e){}}
+document.addEventListener('visibilitychange',awake);
+
+const near=()=>{const l=$('log');return l.scrollHeight-l.scrollTop-l.clientHeight<140};
+const down=()=>{$('log').scrollTop=1e9};
+new ResizeObserver(()=>{if(tid&&wasNear)down()}).observe($('log'));let wasNear=true;$('log').onscroll=()=>wasNear=near();
+function add(el){const n=near();$('in').append(el);if(n)down();return el}
+function div(c,t){const d=document.createElement('div');d.className=c;if(t!=null)d.textContent=t;return d}
+function bubble(who,text){
+  const m=div('m'+(who=='b'?' b2':'')),f=div('face'),w=div(''),n=div('who',names[who]),b=div('b');if(text!=null)b.innerHTML=md(text);
+  f.innerHTML=`<svg><use href="#${who=='a'?'ca':'cb'}"/></svg>`;
+  if(text==null)b.innerHTML='<span class="dots"><i></i><i></i><i></i></span>';
+  w.append(n,b);m.append(f,w);add(m);return {m,b,n}}
+
+async function show(i,who,id){
+  const {m,b,n:nm}=bubble(who);let got='',done=false,err=null,shown=0,look=false;
+  (async()=>{while(!done&&id==run){const r=await sure('/pull',{id:tid,n:i,from:got.length,look,open:1},id);if(!r)return;
+    if(r.gone){if(id==run)home(true);return}
+    if(r.none){err=t_.gone;done=true;return}
+    got+=r.t;err=r.err;done=r.done;look=!done&&r.look;nm.textContent=names[who]+(look?t_.looking:'');if(!done)await sleep(100)}})();
+  let last=performance.now(),acc=0;
+  while(id==run){
+    await sleep(33);const t=performance.now(),cps=+$('speed').value,dt=Math.min(.25,(t-last)/1000);last=t;
+    if(paused&&cps)continue;
+    acc=cps?Math.min(got.length,acc+dt*cps):got.length;
+    if((acc|0)>shown){const n=near();shown=acc|0;b.innerHTML=md(got.slice(0,shown));if(n)down()}
+    if(done&&(err||shown>=got.length))break}
+  if(id==run&&err)m.remove();
+  return err}
+
+async function loop(id,i){
+  let first=!i;
+  while(id==run){
+    const r=await sure('/pull',{id:tid,n:i,from:0},id);if(id!=run)return;
+    if(r.gone){home(true);return}
+    if(r.none&&r.over){
+      const s=div('sys',t_.over),g=document.createElement('button');g.textContent=t_.more;g.onclick=()=>sure('/more',{id:tid},id);
+      s.append(document.createElement('br'),g);add(s);let o=r;
+      while(id==run&&o&&o.none&&o.over){await sleep(700);if(!document.hidden)o=await sure('/pull',{id:tid,n:i,from:0},id)}
+      s.remove();continue}
+    if(r.none){
+      if(!first)await sleep(+$('speed').value?900:250);first=false;
+      while(id==run&&(paused||document.hidden))await sleep(200);
+      if(id!=run)return;await sure('/next',{id:tid,n:i},id);continue}
+    if(r.who=='user'){add(div('boss',r.t));i++;continue}
+    const err=await show(i,r.who,id);if(id!=run)return;
+    if(err){const s=div('sys',/limit/i.test(err)?t_.limit:t_.broke);
+      s.append(document.createElement('br'),err,document.createElement('br'));const g=document.createElement('button');g.textContent=t_.again;s.append(g);add(s);
+      await new Promise(k=>g.onclick=k);s.remove();if(id!=run)return;await sure('/next',{id:tid,n:i+1},id);continue}
+    i++}}
+
+function enter(t){
+  tid=t.id;names={a:NAME(t.seats.a),b:NAME(t.seats.b)};paused=false;$('pause').textContent=t_.pause;$('in').textContent='';
+  $('title').textContent=t.topic||t_.untitled;document.title=t.topic||'Cold Read';
+  $('home').hidden=true;$('room').hidden=false;awake();
+  let i=0;for(;i<t.log.length&&t.log[i].done&&!t.log[i].err;i++){const e=t.log[i];e.who=='user'?add(div('boss',e.text)):bubble(e.who,e.text)}
+  down();loop(run,i)}
+async function begin(topic){
+  const id=++run;$('start').disabled=$('free').disabled=true;
+  try{const t=await sure('/start',{topic,seats:seats(),lang:L},id);if(id==run)enter(t)}finally{$('start').disabled=$('free').disabled=false}}
+function home(quiet){run++;if(quiet!==true&&tid)post('/stop',{id:tid}).catch(()=>{});tid=null;awake();$('room').hidden=true;$('home').hidden=false;$('net').hidden=true;document.title='Cold Read';touch||$('topic').select()}
+
+$('start').onclick=()=>{const t=$('topic').value.trim();t?begin(t):$('topic').focus()};
+$('free').onclick=()=>begin('');
+$('topic').onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('topic').blur();$('start').click()}};
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?t_.resume:t_.pause;awake()};
+$('end').onclick=home;
+$('f').onsubmit=e=>{e.preventDefault();const t=$('say').value.trim();if(!t)return;$('say').value='';sure('/say',{id:tid,text:t},run);
+  if(touch)$('say').blur();if(paused)$('pause').click();$('say').placeholder=t_.sent;setTimeout(()=>$('say').placeholder=t_.stepIn,5000)};
+// The door for the phone. Only the computer's own window can open or close it.
+if(LOCAL){
+  $('phone').hidden=false;let on=false;
+  const draw=d=>{on=d.on;const box=$('doorIn');box.textContent='';$('doorGo').textContent=on?t_.shut:t_.open;
+    if(d.err)box.append(Object.assign(document.createElement('p'),{textContent:t_.failed+d.err}));
+    else if(!on)box.append(Object.assign(document.createElement('p'),{textContent:t_.doorOff}));
+    else if(!d.links.length)box.append(Object.assign(document.createElement('p'),{textContent:t_.noNet}));
+    else{const q=div('');q.id='qr';for(const l of d.links){const c=div('');c.innerHTML=l.qr;c.append(Object.assign(document.createElement('b'),{textContent:t_[l.via]}));q.append(c)}box.append(q)}
+    box.append(div('note',t_.doorNote));$('doorGo').style.marginTop='16px';$('doorShut').style.marginTop='16px'};
+  $('phone').onclick=async()=>{draw(await post('/phone'));$('door').showModal()};
+  $('doorGo').onclick=async()=>draw(await post(on?'/phone/off':'/phone/on'));
+  $('doorShut').onclick=()=>$('door').close();
+}
+// Another screen may start a talk: follow it, unless something is being written here.
+setInterval(async()=>{if(!KEY||tid||document.hidden||$('home').hidden||$('start').disabled||$('topic').value.trim())return;
+  const id=run;try{const t=await post('/state');if(t&&id==run&&!tid&&!$('topic').value.trim()){run++;enter(t)}}catch(e){}},3000);
+if(!KEY){$('home').hidden=true;$('locked').hidden=false}else (async()=>{const id=run,t=await sure('/state',{},id);if(id==run&&t)enter(t);else touch||$('topic').focus()})();
+</script></body></html>

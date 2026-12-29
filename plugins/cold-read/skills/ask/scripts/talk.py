@@ -35,10 +35,14 @@ def rows(path):
             continue
 
 
+def store(name):
+    # Fixed here on purpose: the skill may run this script without asking, so it must not choose where to write.
+    # (A skill's hook is not told the plugin's data folder either.)
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "plugins" / "data" / f"cold-read-{name}"
+
+
 def flag(session):
-    # A skill's hook is not told the plugin's data folder, so the switch sits in the config folder.
-    base = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
-    return base / "plugins" / "data" / "cold-read-live" / session
+    return store("live") / session
 
 
 def kind(path):
@@ -79,7 +83,6 @@ def main():
         stream.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--session", required=True)
-    ap.add_argument("--out", help="folder for the file")
     ap.add_argument("--agents", nargs="+", default=[], help="agent ids of the seats")
     ap.add_argument("--live", choices=("on", "off"), help="show each answer in the Claude Code window as it comes")
     a = ap.parse_args()
@@ -96,8 +99,6 @@ def main():
         return
     if not a.agents:
         sys.exit("talk: --agents is missing")
-    if not a.out:
-        sys.exit("talk: --out is missing")
     if not all(re.fullmatch(r"[A-Za-z0-9_-]{4,80}", i) for i in a.agents):
         sys.exit("talk: that is not an agent id")
     folder = packet.find(a.session).with_suffix("") / "subagents"
@@ -121,7 +122,7 @@ def main():
     for label, (_, _, given) in zip(labels, seats):
         for n, (_, text) in enumerate(given, 1):
             parts += [f"## {label}, message {n}", "", *("> " + l for l in text.splitlines()), ""]
-    out = Path(a.out)
+    out = store("talks")
     out.mkdir(parents=True, exist_ok=True)
     file = out / f"talk-{a.agents[0]}.md"
     packet.write_new(file, packet.hide("\n".join(parts)))

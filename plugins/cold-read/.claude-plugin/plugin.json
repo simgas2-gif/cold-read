@@ -1,8 +1,8 @@
 {
   "name": "cold-read",
   "displayName": "Cold Read",
-  "version": "0.3.0",
-  "description": "Let Opus, Fable and other Claudes, with your setup or blank, fill each other's gaps on a bug, a decision, an idea, studying or just for fun",
+  "version": "0.4.0",
+  "description": "Let Opus, Fable and other Claudes, with your setup or blank, fill each other's gaps on a bug, a decision, an idea, studying or just for fun. In Claude Code, on your desktop and on your phone",
   "author": { "name": "simgas2-gif" },
   "homepage": "https://github.com/simgas2-gif/cold-read",
   "repository": "https://github.com/simgas2-gif/cold-read",

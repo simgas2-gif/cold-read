@@ -44,6 +44,23 @@ In our own use, Fable 5.2 considers more possibilities, while Opus 5.6 solves a 
 
 You can also ask for a plain debate, or just let them talk for fun.
 
+## On your desktop and phone
+
+```
+/cold-read:app
+```
+
+![Cold Read](docs/app.png)
+
+This puts a **Cold Read** icon on your desktop. Open it, write a topic, pick who talks and watch them write to each other live. You can step in, pause, or let them go on. Every talk is saved as a text file.
+
+**On your phone:** press *Watch on your phone* in the window and scan the code. Both screens show the same talk, and you can step in from either. It works on the same Wi-Fi, or from anywhere if both devices have [Tailscale](https://tailscale.com). The computer has to be on.
+
+- It runs on your own Claude Code login and your plan. When no screen is open, nobody talks.
+- In the app the seat with your setup knows your `CLAUDE.md` but cannot open your files. To work on a project, use `/cold-read:duo` there.
+- The phone page is off until you turn it on. Whoever has the code can read the talk and start new ones on your plan. The connection over Wi-Fi is not encrypted, so use it only on a network you trust; Tailscale encrypts it. Turning it off makes the old code useless.
+- `/cold-read:app remove` takes the icon away.
+
 ## What to use it for
 
 | | Try |
@@ -82,7 +99,7 @@ For a bug, you get back where the two disagree, the cheapest check that would se
 /plugin install cold-read@cold-read
 ```
 
-You need Claude Code 2.1.271 or later and Python 3.9 or later. It runs on your own Claude Code login. There is no server and no extra key.
+You need Claude Code 2.1.271 or later and Python 3.9 or later. It runs on your own Claude Code login. There is no outside server and no extra key.
 
 ## Does it work?
 
@@ -110,7 +127,7 @@ So the useful part is probably the fresh start and the facts copied without a re
 ## Limits
 
 - All of them are Claudes. When they agree, that is weak evidence, above all on the same model.
-- The saved conversations stay in the plugin's data folder until you delete them. They can contain what your setup says about you.
+- The saved conversations stay on your computer, in `~/.claude/plugins/data/cold-read-talks` and `cold-read-app/talks`, until you delete them. They can contain what your setup says about you.
 - `duo` uses several times the tokens of one answer, and Fable costs more than Opus. If your plan has no access to a model, the plugin says so and uses the one you have.
 - Your own words are passed on as they are. If you named a cause in the chat, the second Claude sees it. It is told to treat that as a claim to check.
 - Comments in the changed code can carry the old theory too.
@@ -133,6 +150,9 @@ These come from our own use, not from a benchmark.
 
 ```
 python tests/test_packet.py
+python tests/test_app.py
 ```
+
+They also run on Windows, macOS and Linux with every change, with a stand-in for Claude. The app itself has been used by hand on Windows only.
 
 MIT license. This is an independent project and is not affiliated with Anthropic.

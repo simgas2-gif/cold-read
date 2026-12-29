@@ -6,7 +6,7 @@
     {
       "name": "cold-read",
       "source": "./plugins/cold-read",
-      "description": "Let Opus, Fable and other Claudes, with your setup or blank, fill each other's gaps on a bug, a decision, an idea, studying or just for fun"
+      "description": "Let Opus, Fable and other Claudes, with your setup or blank, fill each other's gaps on a bug, a decision, an idea, studying or just for fun. In Claude Code, on your desktop and on your phone"
     }
   ]
 }

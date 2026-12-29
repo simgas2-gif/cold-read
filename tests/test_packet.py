@@ -105,8 +105,8 @@ class Run(unittest.TestCase):
         (logs / "agent-aaaa1.jsonl").write_text("\n".join([row("user", "QUESTION"), json.dumps({"type": "attachment", "attachment": {"type": "queued_command", "prompt": "USER_SAYS"}}), json.dumps(plain)]), encoding="utf-8")
         (logs / "agent-aaaa1.meta.json").write_text('{"agentType": "cold-read:outsider"}')
         (logs / "agent-bbbb2.jsonl").write_text("\n".join([row("user", "QUESTION"), back("OPUS_ONE"), row("user", "The coordinator sent a message while you were working:\nUSER_SAYS\n\nAddress this before completing your current task.", isMeta=True, origin={"kind": "coordinator"}), row("user", "HIDDEN_NOTE", isMeta=True), row("user", "FABLE_ONE"), back(f"OPUS_TWO token={V}")]), encoding="utf-8")
-        out = self.repo.parent / "talks"
-        run = lambda *ids: subprocess.run([sys.executable, str(SCRIPT.parent / "talk.py"), "--session", SID, "--out", str(out), "--agents", *ids],
+        out = self.conf / "plugins/data/cold-read-talks"
+        run = lambda *ids: subprocess.run([sys.executable, str(SCRIPT.parent / "talk.py"), "--session", SID, "--agents", *ids],
                                           cwd=self.repo, capture_output=True, text=True, encoding="utf-8", env={**os.environ, "CLAUDE_CONFIG_DIR": str(self.conf)})
         for _ in range(2):
             self.assertEqual(run("aaaa1", "bbbb2").returncode, 0)
