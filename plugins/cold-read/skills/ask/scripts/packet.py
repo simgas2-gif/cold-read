@@ -13,9 +13,9 @@ SECRET = re.compile(
     r"|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{5,}|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z))")
 NAMED = re.compile(
     r"(?i)((?:api[_-]?key|secret|token|passw(?:or)?d|pwd|credential|authorization)[\w-]*(?:\\?[\"'])?\s*[:=]\s*"
-    r"(?:(?:bearer|basic|token|digest)\s+)?(?:\\?[\"'])?)([^\s\"',;\\]{6,})")
+    r"(?:(?:bearer|basic|token|digest)\s+)?(?:\\?[\"'])?)((?:[^\s\"',;\\]|\\(?![\"'])){6,})")
 FLAG = re.compile(r"(?i)(--?(?:api-?key|secret|token|password|pwd)[\w-]*\s+[\"']?)([^\s\"'-][^\s\"']{5,})")
-LOGIN = re.compile(r"(\b[a-z][a-z0-9+.-]*://[^\s/:@]*:)([^\s/@]+)(@)", re.I)
+LOGIN = re.compile(r"(\b[a-z][a-z0-9+.-]*://[^\s/:@]*:)([^\s/]+)(@)", re.I)
 NOISE = re.compile(r"^\s*<(?:system-reminder|task-notification|local-command|command-name|command-message|bash-|cross-session)")
 
 
@@ -92,12 +92,14 @@ def read(path):
 def find_git():
     """Look only in absolute PATH folders outside this project. Windows would otherwise run a git.exe the project ships."""
     here = Path.cwd().resolve()
+    projects = [here] + [up for up in here.parents if (up / ".git").exists()]
     for folder in os.environ.get("PATH", "").split(os.pathsep):
         folder = Path(folder.strip('"'))
         exe = folder / ("git.exe" if os.name == "nt" else "git")
         if folder.is_absolute() and exe.is_file() and os.access(exe, os.X_OK):
-            real = exe.resolve()
-            if here not in real.parents and not any((up / ".git").exists() and up in real.parents for up in (here, *here.parents)):
+            # the folder as named, the folder it leads to, and the program it leads to
+            places = [Path(os.path.abspath(folder)), folder.resolve(), exe.resolve()]
+            if not any(p == q or p in q.parents for p in projects for q in places):
                 return str(exe)
     return None
 

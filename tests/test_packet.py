@@ -21,6 +21,11 @@ class Hide(unittest.TestCase):
                       "postgres://bob:%s@db/x", "tool --token %s", "ghp_%s", f"-----BEGIN {block}-----\n%s"):
             self.assertNotIn(V, packet.hide(shape % V), shape)
 
+    def test_awkward_passwords(self):
+        for shape in ("password=ab\\%s", 'password="ab\\cd\\%s"', "postgres://bob:p@ss@%s@db/x"):
+            self.assertNotIn(V, packet.hide(shape % V), shape)
+        self.assertIn("@db/x", packet.hide("postgres://bob:p@ss@db/x"))
+
     def test_ordinary_text_survives(self):
         for text in ("the token expired yesterday", "http://localhost:8080/path", "KeyError: 'secret'", "git log --oneline -5"):
             self.assertEqual(packet.hide(text), text)
@@ -80,6 +85,18 @@ class Run(unittest.TestCase):
         for args in (("--session", SID), ("--clean",)):
             self.assertNotEqual(self.run_it(*args).returncode, 0)
         self.assertEqual((target / "packet.md").read_text(), "keep me")
+
+    def test_ignores_link_inside_the_project(self):
+        real = Path(packet.GIT).parent
+        link = self.repo / "tools"
+        if os.name == "nt":
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(real)], check=True, capture_output=True)
+        else:
+            link.symlink_to(real)
+        code = "import sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import packet; print(packet.GIT)"
+        r = subprocess.run([sys.executable, "-c", code, str(SCRIPT.parent)], cwd=self.repo, capture_output=True, text=True,
+                           env={**os.environ, "PATH": str(link)})
+        self.assertEqual(r.stdout.strip(), "None", r.stderr)
 
     def test_ignores_git_inside_the_project(self):
         (self.repo / "note.txt").write_text("x")
